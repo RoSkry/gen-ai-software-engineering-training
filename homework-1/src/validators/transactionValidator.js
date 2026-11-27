@@ -3,6 +3,9 @@ import { MAX_AMOUNT, allowedDecimals, decimalPlaces } from '../utils/money.js';
 
 export const TRANSACTION_TYPES = Object.freeze(['deposit', 'withdrawal', 'transfer']);
 
+/** `pending` is reserved for future asynchronous processing; never produced today. */
+export const TRANSACTION_STATUSES = Object.freeze(['pending', 'completed', 'failed']);
+
 /** `ACC-` followed by exactly 5 letters or digits, as in TASKS.md. */
 const ACCOUNT_ID_PATTERN = /^ACC-[A-Za-z0-9]{5}$/;
 

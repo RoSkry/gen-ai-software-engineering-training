@@ -59,7 +59,23 @@ export function getTransaction(id) {
   return toPublic(record);
 }
 
-/** All transactions, oldest first. Filtering is added in P4. */
-export function listTransactions() {
-  return store.findAll().map(toPublic);
+/**
+ * Transactions matching all given filters (AND), oldest first.
+ * @param {{ accountId?: string, type?: string, status?: string, fromMs?: number, toMsExclusive?: number }} filters
+ *   already validated by validateTransactionFilters
+ */
+export function listTransactions(filters = {}) {
+  const { accountId, type, status, fromMs, toMsExclusive } = filters;
+  return store
+    .findAll()
+    .filter((tx) => {
+      if (accountId && tx.fromAccount !== accountId && tx.toAccount !== accountId) return false;
+      if (type && tx.type !== type) return false;
+      if (status && tx.status !== status) return false;
+      const ts = Date.parse(tx.timestamp);
+      if (fromMs !== undefined && ts < fromMs) return false;
+      if (toMsExclusive !== undefined && ts >= toMsExclusive) return false;
+      return true;
+    })
+    .map(toPublic);
 }
