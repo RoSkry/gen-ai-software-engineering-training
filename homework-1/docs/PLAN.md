@@ -77,7 +77,7 @@ homework-1/
 │   │   └── transactionStore.js      # in-memory array + Map index by id; reset() for tests
 │   ├── middleware/
 │   │   ├── rateLimiter.js
-│   │   └── errorHandler.js          # ApiError → status; JSON SyntaxError → 400; else 500
+│   │   └── errorHandler.js          # ApiError → status; malformed JSON → 400; body > 100kb → 413; else 500
 │   └── utils/
 │       ├── money.js        # toMinor/fromMinor, decimals check, currency exponents, round half-up
 │       ├── currencies.js   # Intl.supportedValuesOf set
