@@ -14,6 +14,7 @@ npm install
 npm start            # node src/server.js (PORT, default 3000)
 npm run dev          # node --watch src/server.js
 npm test             # node --test "tests/**/*.test.js" (a bare directory doesn't work on Node 24)
+npm run test:coverage  # same, with a line/branch/function coverage report
 SEED=true npm start  # preload demo/sample-data.json through the service layer
 demo/run.sh | demo\run.bat
 ```

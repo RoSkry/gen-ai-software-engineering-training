@@ -1,18 +1,22 @@
-function intFromEnv(name, fallback) {
-  const raw = process.env[name];
+function intFromEnv(env, name, fallback) {
+  const raw = env[name];
   if (raw === undefined || raw === '') return fallback;
-  const value = Number.parseInt(raw, 10);
-  if (!Number.isInteger(value) || value <= 0) {
+  if (!/^\d+$/.test(raw) || Number(raw) <= 0) {
     throw new Error(`Environment variable ${name} must be a positive integer, got "${raw}"`);
   }
-  return value;
+  return Number(raw);
 }
 
-export const config = Object.freeze({
-  port: intFromEnv('PORT', 3000),
-  rateLimit: Object.freeze({
-    max: intFromEnv('RATE_LIMIT_MAX', 100),
-    windowMs: intFromEnv('RATE_LIMIT_WINDOW_MS', 60_000),
-  }),
-  seed: process.env.SEED === 'true',
-});
+/** Builds the config from an env object (process.env by default); throws on invalid values. */
+export function loadConfig(env = process.env) {
+  return Object.freeze({
+    port: intFromEnv(env, 'PORT', 3000),
+    rateLimit: Object.freeze({
+      max: intFromEnv(env, 'RATE_LIMIT_MAX', 100),
+      windowMs: intFromEnv(env, 'RATE_LIMIT_WINDOW_MS', 60_000),
+    }),
+    seed: env.SEED === 'true',
+  });
+}
+
+export const config = loadConfig();
