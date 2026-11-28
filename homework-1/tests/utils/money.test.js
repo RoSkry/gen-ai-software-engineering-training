@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowedDecimals, decimalPlaces, fromMinor, toMinor } from '../../src/utils/money.js';
+import { allowedDecimals, decimalPlaces, divideRoundHalfUp, formatMinor, fromMinor, toMinor } from '../../src/utils/money.js';
 
 describe('money: decimalPlaces', () => {
   for (const [n, expected] of [
@@ -51,5 +51,31 @@ describe('money: toMinor / fromMinor', () => {
   it('refuses amounts with too many decimals for the currency', () => {
     assert.throws(() => toMinor(1.005, 'USD'), RangeError);
     assert.throws(() => toMinor(100.5, 'JPY'), RangeError);
+  });
+});
+
+describe('money: formatMinor', () => {
+  it('fixed decimals per currency, exact', () => {
+    assert.equal(formatMinor(10050, 'USD'), '100.50');
+    assert.equal(formatMinor(1, 'USD'), '0.01');
+    assert.equal(formatMinor(0, 'USD'), '0.00');
+    assert.equal(formatMinor(100_000_000_000, 'EUR'), '1000000000.00');
+    assert.equal(formatMinor(-5, 'USD'), '-0.05');
+    assert.equal(formatMinor(5000, 'JPY'), '5000');
+  });
+});
+
+describe('money: divideRoundHalfUp', () => {
+  it('rounds to nearest, exact halves away from zero', () => {
+    assert.equal(divideRoundHalfUp(10n, 4n), 3n);   // 2.5 → 3 (banker's rounding would give 2)
+    assert.equal(divideRoundHalfUp(14n, 4n), 4n);   // 3.5 → 4
+    assert.equal(divideRoundHalfUp(9n, 4n), 2n);    // 2.25 → 2
+    assert.equal(divideRoundHalfUp(11n, 4n), 3n);   // 2.75 → 3
+    assert.equal(divideRoundHalfUp(-10n, 4n), -3n); // -2.5 → -3
+    assert.equal(divideRoundHalfUp(0n, 7n), 0n);
+  });
+
+  it('rejects a non-positive denominator', () => {
+    assert.throws(() => divideRoundHalfUp(1n, 0n), RangeError);
   });
 });

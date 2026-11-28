@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { getBalance } from '../services/accountService.js';
+import { calculateInterest, getBalance, getSummary } from '../services/accountService.js';
 import { isValidAccountId } from '../validators/transactionValidator.js';
+import { validateInterestParams } from '../validators/queryValidator.js';
 import { ValidationError } from '../utils/errors.js';
 
 export const accountsRouter = Router();
@@ -17,4 +18,14 @@ accountsRouter.param('accountId', (_req, _res, next, accountId) => {
 
 accountsRouter.get('/:accountId/balance', (req, res) => {
   res.json(getBalance(req.params.accountId));
+});
+
+accountsRouter.get('/:accountId/summary', (req, res) => {
+  res.json(getSummary(req.params.accountId));
+});
+
+accountsRouter.get('/:accountId/interest', (req, res) => {
+  const { errors, params } = validateInterestParams(req.query);
+  if (errors.length > 0) throw new ValidationError(errors);
+  res.json(calculateInterest(req.params.accountId, params));
 });

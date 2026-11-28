@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 
-const app = createApp();
+const app = createApp({ rateLimit: false });
 
 describe('scaffold', () => {
   it('GET /health → 200 { status: "ok" }', async () => {

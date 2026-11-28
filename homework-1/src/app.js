@@ -1,16 +1,24 @@
 import express from 'express';
+import { config } from './config.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createRateLimiter } from './middleware/rateLimiter.js';
 import { accountsRouter } from './routes/accounts.js';
 import { transactionsRouter } from './routes/transactions.js';
 
 /**
  * Builds the Express app without starting a server, so tests can use it directly.
- * The rate limiter is added in P5.
+ *
+ * @param {{ rateLimit?: false | { max: number, windowMs: number, now?: () => number } }} [options]
+ *   `rateLimit: false` disables the limiter (tests); defaults to config (100 req/min/IP).
  */
-export function createApp() {
+export function createApp({ rateLimit = config.rateLimit } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
+
+  // First, so every request counts, including ones with malformed bodies.
+  if (rateLimit) app.use(createRateLimiter(rateLimit).middleware);
+
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import * as store from '../../src/store/transactionStore.js';
 
-const app = createApp();
+const app = createApp({ rateLimit: false });
 
 /**
  * Fixture with fixed timestamps, inserted directly into the store

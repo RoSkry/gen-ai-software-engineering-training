@@ -1,28 +1,51 @@
 import { Router } from 'express';
 import {
   createTransaction,
+  exportTransactionsCsv,
   getTransaction,
   listTransactions,
 } from '../services/transactionService.js';
-import { validateTransactionFilters } from '../validators/queryValidator.js';
+import { validateExportFormat, validateTransactionFilters } from '../validators/queryValidator.js';
 import { ValidationError } from '../utils/errors.js';
 
-export const transactionsRouter = Router();
+/** Validates list filters (and optionally more checks), throwing one 400 with all errors. */
+function filtersFrom(query, ...extraErrors) {
+  const { errors, filters } = validateTransactionFilters(query);
+  const all = [...errors, ...extraErrors.flat()];
+  if (all.length > 0) throw new ValidationError(all);
+  return filters;
+}
 
-transactionsRouter.post('/', (req, res) => {
+export function createTransactionHandler(req, res) {
   const transaction = createTransaction(req.body);
   // 201 even when status is "failed": the record was created; clients read `status`.
   res.status(201).location(`/transactions/${transaction.id}`).json(transaction);
-});
+}
 
-transactionsRouter.get('/', (req, res) => {
-  const { errors, filters } = validateTransactionFilters(req.query);
-  if (errors.length > 0) throw new ValidationError(errors);
-  res.json(listTransactions(filters));
-});
+export function listTransactionsHandler(req, res) {
+  res.json(listTransactions(filtersFrom(req.query)));
+}
 
-// P5: register GET /export here, BEFORE /:id, or "export" is treated as an id.
+/** Task 4C: same filters as the list, plus `format` (csv, the default). */
+export function exportTransactionsHandler(req, res) {
+  const { errors: formatErrors } = validateExportFormat(req.query);
+  const filters = filtersFrom(req.query, formatErrors);
+  res
+    .status(200)
+    .type('text/csv; charset=utf-8')
+    .attachment('transactions.csv')
+    .send(exportTransactionsCsv(filters));
+}
 
-transactionsRouter.get('/:id', (req, res) => {
+export function getTransactionHandler(req, res) {
   res.json(getTransaction(req.params.id));
-});
+}
+
+export const transactionsRouter = Router();
+
+transactionsRouter.post('/', createTransactionHandler);
+transactionsRouter.get('/', listTransactionsHandler);
+// ORDER MATTERS: Express matches routes top-down and `/:id` matches any single
+// segment, so /export must come first or "export" is looked up as a transaction id.
+transactionsRouter.get('/export', exportTransactionsHandler);
+transactionsRouter.get('/:id', getTransactionHandler);

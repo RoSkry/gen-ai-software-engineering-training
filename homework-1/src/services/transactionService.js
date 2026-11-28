@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import * as store from '../store/transactionStore.js';
 import { balanceMinor } from './accountService.js';
 import { validateTransactionInput } from '../validators/transactionValidator.js';
-import { fromMinor, toMinor } from '../utils/money.js';
+import { formatMinor, fromMinor, toMinor } from '../utils/money.js';
+import { toCsv } from '../utils/csv.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 
 export const FAILURE_REASONS = Object.freeze({ INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS' });
@@ -65,17 +66,33 @@ export function getTransaction(id) {
  *   already validated by validateTransactionFilters
  */
 export function listTransactions(filters = {}) {
-  const { accountId, type, status, fromMs, toMsExclusive } = filters;
-  return store
-    .findAll()
-    .filter((tx) => {
-      if (accountId && tx.fromAccount !== accountId && tx.toAccount !== accountId) return false;
-      if (type && tx.type !== type) return false;
-      if (status && tx.status !== status) return false;
-      const ts = Date.parse(tx.timestamp);
-      if (fromMs !== undefined && ts < fromMs) return false;
-      if (toMsExclusive !== undefined && ts >= toMsExclusive) return false;
-      return true;
-    })
-    .map(toPublic);
+  return filterRecords(filters).map(toPublic);
+}
+
+function filterRecords({ accountId, type, status, fromMs, toMsExclusive } = {}) {
+  return store.findAll().filter((tx) => {
+    if (accountId && tx.fromAccount !== accountId && tx.toAccount !== accountId) return false;
+    if (type && tx.type !== type) return false;
+    if (status && tx.status !== status) return false;
+    const ts = Date.parse(tx.timestamp);
+    if (fromMs !== undefined && ts < fromMs) return false;
+    if (toMsExclusive !== undefined && ts >= toMsExclusive) return false;
+    return true;
+  });
+}
+
+export const CSV_COLUMNS = Object.freeze([
+  'id', 'fromAccount', 'toAccount', 'amount', 'currency', 'type', 'timestamp', 'status', 'failureReason',
+]);
+
+/**
+ * Task 4C: the same filtered list as GET /transactions, as CSV. Amounts are exact
+ * decimal strings with the currency's fixed decimals ("100.50", JPY "5000").
+ */
+export function exportTransactionsCsv(filters = {}) {
+  const rows = filterRecords(filters).map((record) => ({
+    ...toPublic(record),
+    amount: formatMinor(record.amountMinor, record.currency),
+  }));
+  return toCsv(CSV_COLUMNS, rows);
 }

@@ -72,3 +72,76 @@ export function validateTransactionFilters(query = {}) {
 
   return errors.length > 0 ? { errors, filters: null } : { errors, filters };
 }
+
+/** Returns the value when given once, or records an error for a repeated parameter. */
+function singleValue(query, field, errors) {
+  const value = query[field];
+  if (Array.isArray(value)) {
+    errors.push({ field, message: `${field} must be specified only once` });
+    return undefined;
+  }
+  return value;
+}
+
+const RATE_PATTERN = /^\d+(?:\.(\d{1,6}))?$/;
+const DAYS_PATTERN = /^\d+$/;
+export const MAX_INTEREST_DAYS = 3650;
+
+/**
+ * Validates GET /accounts/:id/interest params. The rate is kept as an exact
+ * fraction (numerator / scale) so the interest maths never uses floats.
+ *
+ * @returns {{ errors: object[], params: {
+ *   rate: number, rateNumerator: bigint, rateScale: bigint, days: number
+ * } | null }}
+ */
+export function validateInterestParams(query = {}) {
+  const errors = [];
+  const params = {};
+
+  if (!Object.hasOwn(query, 'rate')) {
+    errors.push({ field: 'rate', message: 'rate is required' });
+  } else {
+    const raw = singleValue(query, 'rate', errors);
+    const match = raw === undefined ? null : RATE_PATTERN.exec(raw);
+    const rate = match ? Number(raw) : NaN;
+    if (raw !== undefined && (!match || rate > 1)) {
+      errors.push({
+        field: 'rate',
+        message: 'rate must be a decimal fraction between 0 and 1 (e.g. 0.05 for 5%) with at most 6 decimal places',
+      });
+    } else if (match) {
+      const decimals = match[1]?.length ?? 0;
+      params.rate = rate;
+      params.rateNumerator = BigInt(raw.replace('.', ''));
+      params.rateScale = 10n ** BigInt(decimals);
+    }
+  }
+
+  if (!Object.hasOwn(query, 'days')) {
+    errors.push({ field: 'days', message: 'days is required' });
+  } else {
+    const raw = singleValue(query, 'days', errors);
+    const days = raw !== undefined && DAYS_PATTERN.test(raw) ? Number(raw) : NaN;
+    if (raw !== undefined && !(days >= 1 && days <= MAX_INTEREST_DAYS)) {
+      errors.push({ field: 'days', message: `days must be a whole number between 1 and ${MAX_INTEREST_DAYS}` });
+    } else if (raw !== undefined) {
+      params.days = days;
+    }
+  }
+
+  return errors.length > 0 ? { errors, params: null } : { errors, params };
+}
+
+export const EXPORT_FORMATS = Object.freeze(['csv']);
+
+/** `format` is optional and defaults to csv, the only supported format. */
+export function validateExportFormat(query = {}) {
+  const errors = [];
+  if (!Object.hasOwn(query, 'format')) return { errors, format: 'csv' };
+  const format = singleValue(query, 'format', errors);
+  if (format !== undefined && !EXPORT_FORMATS.includes(format)) {
+    errors.push({ field: 'format', message: `format must be one of: ${EXPORT_FORMATS.join(', ')}` });
+  }
+  return errors.length > 0 ? { errors, format: null } : { errors, format };
+}

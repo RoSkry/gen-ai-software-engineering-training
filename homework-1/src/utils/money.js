@@ -50,3 +50,26 @@ export function toMinor(amount, currency) {
 export function fromMinor(minor, currency) {
   return minor / 10 ** allowedDecimals(currency);
 }
+
+/** Exact decimal string for minor units, with the currency's fixed decimals (10050 USD → "100.50"). */
+export function formatMinor(minor, currency) {
+  const decimals = allowedDecimals(currency);
+  if (decimals === 0) return String(minor);
+  const sign = minor < 0 ? '-' : '';
+  const digits = String(Math.abs(minor)).padStart(decimals + 1, '0');
+  return `${sign}${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
+}
+
+/**
+ * Integer division rounded half-up (half away from zero) on BigInts, so
+ * money calculations never pass through floating point.
+ * @param {bigint} numerator
+ * @param {bigint} denominator  must be > 0
+ */
+export function divideRoundHalfUp(numerator, denominator) {
+  if (denominator <= 0n) throw new RangeError('denominator must be positive');
+  const negative = numerator < 0n;
+  const abs = negative ? -numerator : numerator;
+  const rounded = (2n * abs + denominator) / (2n * denominator);
+  return negative ? -rounded : rounded;
+}
