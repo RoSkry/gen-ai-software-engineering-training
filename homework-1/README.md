@@ -1,8 +1,8 @@
 # 🏦 Homework 1: Banking Transactions API
 
-> **Student Name**: [Your Name]
-> **Date Submitted**: [Date]
-> **AI Tools Used**: Claude Code (Claude Opus 5.5), [other tools]
+> **Student Name**: Rostyslav Skrypnyk
+> **Date Submitted**: 2026-11-28
+> **AI Tools Used**: Claude Code (Claude Opus 5.5); ChatGPT and GitHub Copilot Chat (plan comparison only)
 
 ---
 
@@ -337,27 +337,118 @@ Where the AI's output was accepted, changed, or caught as wrong — and who caug
 
 ## ⚖️ AI Tool Comparison
 
-> TODO: compare the AI tools you used on this homework.
+**Method.** The same Tech Lead / Solution Architect planning prompt was sent to **Claude Code** (Plan mode, with
+access to the repository) and to **ChatGPT** (web chat, with the text of TASKS.md pasted in). The comparison below is
+of the **first plans**, before any of my corrections. One difference in the prompts: Claude's asked for "all 4
+options of Task 4", ChatGPT's did not, so ChatGPT choosing only Option A is not counted against it.
 
-| Criterion | Claude Code | [Tool 2] |
+| Criterion | Claude Code | ChatGPT |
 |---|---|---|
-| Quality of generated code | | |
-| Understanding of the requirements / domain | | |
-| Handling of edge cases | | |
-| Testing support | | |
-| Speed / iterations needed | | |
-| Weak spots | | |
+| Float money → integer cents | ✅ | ✅ with the `0.1 + 0.2` example |
+| Currency precision (JPY has no decimals) | ✅ `min(2, ISO exponent)` → `100.5 JPY` rejected | ⚠️ Noticed it, then applied 2 decimals to every currency → `100.5 JPY` would be accepted |
+| Balance per currency, no FX | ✅ | ✅ |
+| Overdraft | ⚠️ `422` + stored `failed` record — 422 is outside the spec's status codes (I changed it to 201) | ✅ `400`, closer to the spec; ⚠️ but nothing is stored, so the `failed` status is never used and there is no audit trail |
+| Client-sent `id` / `timestamp` / `status` | ⚠️ Silently ignored (I changed it to 400) | ✅ Rejected with 400, unknown fields rejected too |
+| Inclusive `to` date (end of day) | ✅ | ✅ exclusive next-day bound, explained |
+| Race between balance check and insert | ✅ | ✅ with a worked example |
+| Financial invariants as a test basis | ➖ Not in the plan (added later in P6 tests) | ✅ Explicit list ("no money created or lost", transfers preserve totals, …) |
+| Route order `/export` vs `/:id`, CSV injection | ✅ | ➖ Not applicable — CSV export not chosen |
+| Noticed the TASKS.md sample transfer fails on empty storage | ➖ Solved implicitly by seed data | ✅ Called it out explicitly |
+| Dependencies | ✅ `express` only, `Intl.supportedValuesOf` for currencies | ⚠️ Adds Zod, an ISO 4217 dataset and a controller layer |
+| Accuracy about the assignment | ✅ | ⚠️ Listed "comparison of two AI assistants" as a deliverable (it is a learning objective) and required uppercase-only account ids (the spec says alphanumeric) |
+| Length / format | Concise, one plan file with phases and acceptance criteria | Very long (12 sections, charts, diagrams, 12–17 h estimate) — thorough, but slow to review |
+| Can act on the plan | ✅ Edits files, runs tests and the server, commits | ❌ Plan only — code would have to be copied over by hand |
+
+**Conclusion.** Both tools found the core banking pitfalls (float money, per-currency balances, overdraft,
+concurrency, date boundaries), so neither is enough on its own and neither is useless. ChatGPT was stronger on
+explicit domain rules — rejecting client-owned fields, staying within the spec's status codes, and listing financial
+invariants — while Claude produced a leaner, more accurate plan with fewer dependencies and correct per-currency
+precision. The decisive difference is that Claude Code works *inside* the project: it could test its own assumptions
+(the date-parsing experiment, the `node --test` failure) and verify every phase, which a chat-only tool cannot do.
+In both cases the human still had to make the final domain decisions.
+
+![ChatGPT plan: prompt and summary](docs/screenshots/13-ai-tool-comparison-chatgpt-1.png)
+
+![ChatGPT plan: domain decision register](docs/screenshots/13-ai-tool-comparison-chatgpt-2.png)
+
+![ChatGPT plan: overdraft handling](docs/screenshots/13-ai-tool-comparison-chatgpt-3.png)
+
+### GitHub Copilot Chat (GPT-6.1 Terra) — not an independent comparison
+
+I also sent the same prompt to **GitHub Copilot Chat** in VS Code. Its result **cannot be compared fairly** with the
+two above: it ran inside the workspace *after* the project was finished, read the existing `docs/PLAN.md` and code,
+and said so itself — *"The homework-1 folder already contains an implementation, tests and a plan; use the phases
+below to assess and complete them rather than rebuilding"*. Its decisions (overdraft → 201 + `failed`, JPY with no
+decimals, 400 for malformed / 404 for unknown accounts, `/export` before `/:id`) therefore mirror the final,
+already-corrected plan rather than showing what Copilot would decide on its own.
+
+What it does show:
+
+- **Good context awareness** — it detected the existing work and switched from "build" to "assess and complete"
+  instead of proposing a rewrite.
+- **Concise output** — one table of decisions, a short pitfalls list and six phases, much closer to Claude's format
+  than to ChatGPT's 12 sections.
+- **A few useful additions** — test leap days and UTC day boundaries, enforce safe limits on *accumulated* balances
+  as well as single amounts, and do not present the API as production-ready.
+- **The lesson for comparisons** — an agent with workspace access must be compared on a clean checkout (or in a
+  separate branch) at the same point in time; otherwise it reviews the existing answer instead of producing its own.
+
+![Copilot plan: prompt and context awareness](docs/screenshots/14-ai-tool-comparison-copilot-1.png)
+
+![Copilot plan: domain decisions](docs/screenshots/14-ai-tool-comparison-copilot-2.png)
+
+![Copilot plan: technical pitfalls](docs/screenshots/14-ai-tool-comparison-copilot-3.png)
 
 ---
 
 ## 💡 Lessons Learned
 
-> TODO: what you learned about AI-assisted development.
+### What worked well
 
-- **What worked well:**
-- **What didn't work / needed correction:**
-- **Prompting techniques worth reusing:**
-- **What I'd do differently next time:**
+- **Planning before coding.** Starting in Plan mode and asking for a Tech Lead / Solution Architect review surfaced
+  domain gaps that are not in TASKS.md at all: float money, JPY having no decimals, multi-currency balances,
+  overdrafts, inclusive date ranges, the `/export` vs `/:id` route order. Fixing them in the plan cost two sentences;
+  fixing them in code later would have meant rewrites.
+- **Small phases with acceptance criteria.** Each phase (P1–P8) ended with checks, green tests and one commit, so
+  every AI change was small enough to actually review, and the git history shows the process step by step.
+- **A context file for the agent.** `CLAUDE.md` + `docs/PLAN.md` kept the AI consistent across phases — it reused
+  the same error format, money rules and layer structure without me repeating them in every prompt.
+- **The AI checking its own work.** It caught a broken test command from its own plan (P1), proved the date-parsing
+  pitfalls by experiment instead of assuming (P4), fixed a wrong test rather than correct code (P5), and its code
+  review found 8 real problems in code it had written itself.
+- **Tests as a safety net.** 238 tests with ~99% line coverage, including invariants ("no money is created or lost")
+  and a concurrency test, made it safe to accept larger changes.
+
+### What didn't work / needed my correction
+
+- **Domain decisions are not the AI's call.** Its first plan answered an overdraft with `422` and silently ignored
+  client-sent `id` / `timestamp` / `status`. Both were defensible, but the spec only allows 200/201/400/404 and hidden
+  client bugs are worse than explicit errors — I had to make those decisions.
+- **Summaries can be wrong even when the code is right.** In P2 the AI's report described a validation case
+  incorrectly; only a manual check showed the code actually behaved correctly.
+- **Green tests are not the whole story.** All tests passed, yet the demo data had every transaction stamped with the
+  server start time, so date filters on the demo returned nothing. I only noticed by running the demo myself — tests
+  inject a fake clock and could not see it.
+- **Context files drift.** `CLAUDE.md` kept an outdated test command after the code was fixed; stale context would
+  have misled the agent in later phases, so it has to be updated together with the code.
+
+### Prompting techniques worth reusing
+
+- Give the AI a **role** ("strict senior reviewer on a banking project", "Tech Lead") — the analysis gets deeper.
+- **Correct the plan, not the code**: review the plan against a checklist of must-haves before approving it.
+- End every implementation prompt with **"run the acceptance checks, show me the results, then stop and wait"** —
+  it prevents the agent from running ahead and gives a natural review point.
+- Ask the AI to **explain and prove** non-obvious choices ("why must `/export` come before `/:id` — prove it with a
+  test"). The explanation doubles as documentation and as preparation for the defence.
+- Ask for a review that **separates real problems from matters of taste**, and fix only the real ones.
+
+### What I'd do differently next time
+
+- Run the app manually after **every** phase, not only at the end — the seed-timestamp issue would have shown up in P7.
+- Compare tools earlier: send the planning prompt to a second AI tool at the very start. ChatGPT's plan already
+  contained the ideas behind both of my plan corrections (stay within the spec's status codes instead of 422,
+  reject client-owned fields).
+- Keep a running decisions log during the work instead of reconstructing it at the end.
 
 ---
 
