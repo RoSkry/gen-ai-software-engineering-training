@@ -1,0 +1,325 @@
+# Banking Transactions API — sample requests
+#
+# How to use:
+#   1. Start the API with demo data:   demo/run.sh   (or demo\run.bat on Windows)
+#   2a. VS Code: install the "REST Client" extension (humao.rest-client) and click
+#       "Send Request" above any request. Run them top to bottom: later requests
+#       reuse ids from earlier responses ({{name.response.body.id}}).
+#   2b. Terminal: run them all and compare with the expected statuses:
+#       node demo/run-requests.mjs
+#
+# Every request has an "# Expected: <status>" line. Expected statuses assume a
+# fresh server started with SEED=true (demo/sample-data.json).
+
+@baseUrl = http://localhost:3000
+
+### Health check
+# Expected: 200
+GET {{baseUrl}}/health
+
+# ───────────────────────────── Task 1: create transactions ─────────────────────────────
+
+### Deposit into ACC-12345 (fromAccount is not used for deposits)
+# @name deposit
+# Expected: 201
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "toAccount": "ACC-12345",
+  "amount": 250.00,
+  "currency": "USD",
+  "type": "deposit"
+}
+
+### Transfer — the sample request from TASKS.md (ACC-12345 is funded by the seed data)
+# @name transfer
+# Expected: 201
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "fromAccount": "ACC-12345",
+  "toAccount": "ACC-67890",
+  "amount": 100.50,
+  "currency": "USD",
+  "type": "transfer"
+}
+
+### Withdrawal from ACC-67890 (toAccount is not used for withdrawals)
+# Expected: 201
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "fromAccount": "ACC-67890",
+  "amount": 80.25,
+  "currency": "USD",
+  "type": "withdrawal"
+}
+
+### Overdraft — more than the balance: still 201, but status "failed", failureReason "INSUFFICIENT_FUNDS"
+# @name overdraft
+# Expected: 201
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "fromAccount": "ACC-67890",
+  "amount": 1000000,
+  "currency": "USD",
+  "type": "withdrawal"
+}
+
+### JPY deposit — whole yen only
+# Expected: 201
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "toAccount": "ACC-XYZ99",
+  "amount": 15000,
+  "currency": "JPY",
+  "type": "deposit"
+}
+
+# ───────────────────────────── Task 2: validation errors ─────────────────────────────
+
+### Several errors at once (bad account, negative amount, lowercase currency) — all reported
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "fromAccount": "ACC-1",
+  "toAccount": "ACC-67890",
+  "amount": -5,
+  "currency": "usd",
+  "type": "transfer"
+}
+
+### Amount with 3 decimal places
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "toAccount": "ACC-12345",
+  "amount": 10.123,
+  "currency": "USD",
+  "type": "deposit"
+}
+
+### Amount as a string
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "toAccount": "ACC-12345",
+  "amount": "100.50",
+  "currency": "USD",
+  "type": "deposit"
+}
+
+### JPY with decimals (JPY has no minor unit)
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "toAccount": "ACC-12345",
+  "amount": 100.5,
+  "currency": "JPY",
+  "type": "deposit"
+}
+
+### Unknown currency code and unknown type
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "toAccount": "ACC-12345",
+  "amount": 10,
+  "currency": "XYZ",
+  "type": "refund"
+}
+
+### Server-generated fields (id, timestamp, status) cannot be set by the client
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "id": "my-own-id",
+  "status": "completed",
+  "toAccount": "ACC-12345",
+  "amount": 10,
+  "currency": "USD",
+  "type": "deposit"
+}
+
+### Transfer to the same account
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "fromAccount": "ACC-12345",
+  "toAccount": "ACC-12345",
+  "amount": 10,
+  "currency": "USD",
+  "type": "transfer"
+}
+
+### Deposit with a fromAccount (not allowed for deposits)
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{
+  "fromAccount": "ACC-67890",
+  "toAccount": "ACC-12345",
+  "amount": 10,
+  "currency": "USD",
+  "type": "deposit"
+}
+
+### Malformed JSON body
+# Expected: 400
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+
+{"amount": 10,
+
+# ───────────────────────────── Task 1: read transactions ─────────────────────────────
+
+### List all transactions (oldest first)
+# Expected: 200
+GET {{baseUrl}}/transactions
+
+### Get the transfer created above by id
+# Expected: 200
+GET {{baseUrl}}/transactions/{{transfer.response.body.id}}
+
+### Get the failed overdraft by id (failed transactions are stored for the audit trail)
+# Expected: 200
+GET {{baseUrl}}/transactions/{{overdraft.response.body.id}}
+
+### Unknown transaction id
+# Expected: 404
+GET {{baseUrl}}/transactions/00000000-0000-4000-8000-000000000000
+
+# ───────────────────────────── Task 3: filtering ─────────────────────────────
+
+### By account (matches fromAccount OR toAccount) — sample from TASKS.md
+# Expected: 200
+GET {{baseUrl}}/transactions?accountId=ACC-12345
+
+### By type
+# Expected: 200
+GET {{baseUrl}}/transactions?type=transfer
+
+### By status (find rejected overdrafts)
+# Expected: 200
+GET {{baseUrl}}/transactions?status=failed
+
+### By date range: today (UTC). A date-only "to" includes the whole day.
+# Expected: 200
+GET {{baseUrl}}/transactions?from={{$datetime "YYYY-MM-DD"}}&to={{$datetime "YYYY-MM-DD"}}
+
+### Date range from TASKS.md — empty, because demo data is created "now"
+# Expected: 200
+GET {{baseUrl}}/transactions?from=2024-01-01&to=2024-01-31
+
+### Combined: account + type + date (all filters are ANDed)
+# Expected: 200
+GET {{baseUrl}}/transactions?accountId=ACC-12345&type=transfer&from={{$datetime "YYYY-MM-DD"}}
+
+### Invalid type
+# Expected: 400
+GET {{baseUrl}}/transactions?type=refund
+
+### Invalid date (February 30th does not exist)
+# Expected: 400
+GET {{baseUrl}}/transactions?from=2024-02-30
+
+### "from" later than "to"
+# Expected: 400
+GET {{baseUrl}}/transactions?from=2024-02-01&to=2024-01-31
+
+# ───────────────────────────── Task 1: balance ─────────────────────────────
+
+### Balance — sample from TASKS.md (per currency)
+# Expected: 200
+GET {{baseUrl}}/accounts/ACC-12345/balance
+
+### Balance of a multi-currency account (EUR + JPY)
+# Expected: 200
+GET {{baseUrl}}/accounts/ACC-ABC12/balance
+
+### Unknown (but well-formed) account
+# Expected: 404
+GET {{baseUrl}}/accounts/ACC-99999/balance
+
+### Malformed account id
+# Expected: 400
+GET {{baseUrl}}/accounts/12345/balance
+
+# ───────────────────────────── Task 4A: summary ─────────────────────────────
+
+### Account summary
+# Expected: 200
+GET {{baseUrl}}/accounts/ACC-12345/summary
+
+### Summary of an unknown account
+# Expected: 404
+GET {{baseUrl}}/accounts/ACC-99999/summary
+
+# ───────────────────────────── Task 4B: simple interest ─────────────────────────────
+
+### 5% a year for 30 days — sample from TASKS.md
+# Expected: 200
+GET {{baseUrl}}/accounts/ACC-12345/interest?rate=0.05&days=30
+
+### 3.5% for a full year on a EUR + JPY account
+# Expected: 200
+GET {{baseUrl}}/accounts/ACC-ABC12/interest?rate=0.035&days=365
+
+### Missing rate and days
+# Expected: 400
+GET {{baseUrl}}/accounts/ACC-12345/interest
+
+### Rate above 1 (rate is a fraction: 0.05 = 5%)
+# Expected: 400
+GET {{baseUrl}}/accounts/ACC-12345/interest?rate=5&days=30
+
+# ───────────────────────────── Task 4C: CSV export ─────────────────────────────
+
+### Export all transactions as CSV — sample from TASKS.md
+# Expected: 200
+GET {{baseUrl}}/transactions/export?format=csv
+
+### Export accepts the same filters as the list
+# Expected: 200
+GET {{baseUrl}}/transactions/export?format=csv&accountId=ACC-67890
+
+### Unsupported format
+# Expected: 400
+GET {{baseUrl}}/transactions/export?format=xml
+
+# ───────────────────────────── Misc ─────────────────────────────
+
+### Unknown route
+# Expected: 404
+GET {{baseUrl}}/does-not-exist
+
+# ───────────────────────────── Task 4D: rate limiting ─────────────────────────────
+# Limit: 100 requests per minute per IP; request 101 gets 429 Too Many Requests
+# with a Retry-After header. REST Client can't loop, so try it from a terminal:
+#
+#   bash:        for i in $(seq 1 101); do curl -s -o /dev/null -w "%{http_code}\n" localhost:3000/health; done | sort | uniq -c
+#   PowerShell:  1..101 | % { try { (iwr localhost:3000/health).StatusCode } catch { $_.Exception.Response.StatusCode.value__ } } | group
+#
+# Every response carries RateLimit-Limit / RateLimit-Remaining / RateLimit-Reset headers.

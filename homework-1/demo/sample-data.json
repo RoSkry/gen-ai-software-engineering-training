@@ -1,0 +1,22 @@
+{
+  "description": "Seed data loaded with SEED=true (demo/run.sh, demo/run.bat). Records are processed in order through the normal transaction service, so validation and the no-overdraft rule apply; id, timestamp and status are assigned by the server. The last record is an intentional overdraft and is stored as failed (INSUFFICIENT_FUNDS).",
+  "expectedBalancesAfterSeed": {
+    "ACC-12345": { "USD": 4749.25, "EUR": 1000.51 },
+    "ACC-67890": { "USD": 880.75 },
+    "ACC-ABC12": { "EUR": 949.74, "JPY": 255000 },
+    "ACC-XYZ99": { "JPY": 45000 }
+  },
+  "transactions": [
+    { "toAccount": "ACC-12345", "amount": 5000.00, "currency": "USD", "type": "deposit" },
+    { "toAccount": "ACC-12345", "amount": 1200.50, "currency": "EUR", "type": "deposit" },
+    { "toAccount": "ACC-67890", "amount": 750.00, "currency": "USD", "type": "deposit" },
+    { "toAccount": "ACC-ABC12", "amount": 300000, "currency": "JPY", "type": "deposit" },
+    { "toAccount": "ACC-ABC12", "amount": 800.00, "currency": "EUR", "type": "deposit" },
+    { "fromAccount": "ACC-12345", "toAccount": "ACC-67890", "amount": 250.75, "currency": "USD", "type": "transfer" },
+    { "fromAccount": "ACC-67890", "amount": 120.00, "currency": "USD", "type": "withdrawal" },
+    { "fromAccount": "ACC-ABC12", "toAccount": "ACC-XYZ99", "amount": 45000, "currency": "JPY", "type": "transfer" },
+    { "fromAccount": "ACC-12345", "toAccount": "ACC-ABC12", "amount": 199.99, "currency": "EUR", "type": "transfer" },
+    { "fromAccount": "ACC-ABC12", "amount": 50.25, "currency": "EUR", "type": "withdrawal" },
+    { "fromAccount": "ACC-XYZ99", "amount": 100000, "currency": "JPY", "type": "withdrawal" }
+  ]
+}

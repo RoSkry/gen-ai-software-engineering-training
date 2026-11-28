@@ -56,6 +56,22 @@ describe('E2E: real server process', () => {
     }
   });
 
+  it('SEED=true preloads demo/sample-data.json', async () => {
+    const port = 40000 + Math.floor(Math.random() * 10000);
+    const { child, ready, getOutput } = startServer({ PORT: String(port), SEED: 'true' });
+    try {
+      await ready;
+      assert.match(getOutput(), /Seeded 11 transactions from demo\/sample-data.json \(1 failed by design\)/);
+      const res = await fetch(`http://localhost:${port}/accounts/ACC-12345/balance`);
+      assert.deepEqual((await res.json()).balances, [
+        { currency: 'EUR', amount: 1000.51 },
+        { currency: 'USD', amount: 4749.25 },
+      ]);
+    } finally {
+      child.kill();
+    }
+  });
+
   it('refuses to start with an invalid PORT and explains why', async () => {
     const { ready } = startServer({ PORT: 'abc' });
     await assert.rejects(ready, (err) => {
