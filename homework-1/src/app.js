@@ -15,6 +15,10 @@ export function createApp({ rateLimit = config.rateLimit } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff'); // browsers must not guess content types
+    next();
+  });
 
   // First, so every request counts, including ones with malformed bodies.
   if (rateLimit) app.use(createRateLimiter(rateLimit).middleware);

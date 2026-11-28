@@ -7,19 +7,23 @@ export const DEFAULT_SEED_FILE = fileURLToPath(new URL('../demo/sample-data.json
 
 /**
  * Creates each transaction through the normal service (validation, no overdraft,
- * server-assigned id/timestamp/status). Stops at the first invalid record.
- * @param {object[]} inputs
+ * server-assigned id/status). Stops at the first invalid record.
+ *
+ * A record may carry a historical `timestamp`. It is NOT part of the validated
+ * body (the public API rejects client timestamps); it is passed to the service as
+ * a trusted option instead. Records must be in chronological order.
+ *
+ * @param {object[]} records
  * @returns {object[]} the created transactions
  */
-export function seedTransactions(inputs) {
-  return inputs.map((input, index) => {
+export function seedTransactions(records) {
+  return records.map((record, index) => {
+    const { timestamp, ...input } = record ?? {};
     try {
-      return createTransaction(input);
+      return createTransaction(input, timestamp === undefined ? {} : { timestamp });
     } catch (err) {
-      if (err instanceof ValidationError) {
-        throw new Error(`Seed record #${index} is invalid: ${JSON.stringify(err.details)}`);
-      }
-      throw err;
+      const reason = err instanceof ValidationError ? JSON.stringify(err.details) : err.message;
+      throw new Error(`Seed record #${index} is invalid: ${reason}`);
     }
   });
 }
@@ -27,7 +31,7 @@ export function seedTransactions(inputs) {
 /** Reads `{ transactions: [...] }` (or a bare array) from a JSON file and seeds it. */
 export function seedFromFile(path = DEFAULT_SEED_FILE) {
   const data = JSON.parse(readFileSync(path, 'utf8'));
-  const inputs = Array.isArray(data) ? data : data.transactions;
-  if (!Array.isArray(inputs)) throw new Error(`Seed file ${path} has no "transactions" array`);
-  return seedTransactions(inputs);
+  const records = Array.isArray(data) ? data : data.transactions;
+  if (!Array.isArray(records)) throw new Error(`Seed file ${path} has no "transactions" array`);
+  return seedTransactions(records);
 }

@@ -225,17 +225,18 @@ GET {{baseUrl}}/transactions?type=transfer
 # Expected: 200
 GET {{baseUrl}}/transactions?status=failed
 
-### By date range: today (UTC). A date-only "to" includes the whole day.
-# Expected: 200
-GET {{baseUrl}}/transactions?from={{$datetime "YYYY-MM-DD"}}&to={{$datetime "YYYY-MM-DD"}}
-
-### Date range from TASKS.md — empty, because demo data is created "now"
+### Date range from TASKS.md — the 8 seeded January 2024 transactions
+# A date-only "to" includes the whole day: 2024-01-31T23:59:59Z is in, 2024-02-01T00:00:00Z is out.
 # Expected: 200
 GET {{baseUrl}}/transactions?from=2024-01-01&to=2024-01-31
 
-### Combined: account + type + date (all filters are ANDed)
+### By date range: today (UTC) — only the transactions created by the requests above
 # Expected: 200
-GET {{baseUrl}}/transactions?accountId=ACC-12345&type=transfer&from={{$datetime "YYYY-MM-DD"}}
+GET {{baseUrl}}/transactions?from={{$datetime "YYYY-MM-DD"}}&to={{$datetime "YYYY-MM-DD"}}
+
+### Combined: account + type + date (all filters are ANDed) — ACC-12345's 2024 transfers
+# Expected: 200
+GET {{baseUrl}}/transactions?accountId=ACC-12345&type=transfer&from=2024-01-01&to=2024-12-31
 
 ### Invalid type
 # Expected: 400
@@ -320,6 +321,6 @@ GET {{baseUrl}}/does-not-exist
 # with a Retry-After header. REST Client can't loop, so try it from a terminal:
 #
 #   bash:        for i in $(seq 1 101); do curl -s -o /dev/null -w "%{http_code}\n" localhost:3000/health; done | sort | uniq -c
-#   PowerShell:  1..101 | % { try { (iwr localhost:3000/health).StatusCode } catch { $_.Exception.Response.StatusCode.value__ } } | group
+#   PowerShell 7: 1..101 | % { (iwr http://localhost:3000/health -SkipHttpErrorCheck).StatusCode } | group -NoElement
 #
 # Every response carries RateLimit-Limit / RateLimit-Remaining / RateLimit-Reset headers.

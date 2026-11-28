@@ -64,3 +64,28 @@ describe('errorHandler', () => {
     assert.match(res.headers['content-type'], /application\/json/);
   });
 });
+
+describe('errorHandler: client errors from the body parser are not 500s', () => {
+  const cases = [
+    ['unsupported charset', { 'Content-Type': 'application/json; charset=latin1' }, 415],
+    ['unsupported Content-Encoding', { 'Content-Type': 'application/json', 'Content-Encoding': 'br2' }, 415],
+    ['gzip header with a plain body', { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' }, 400],
+  ];
+
+  for (const [name, headers, status] of cases) {
+    it(`${name} → ${status} JSON, not logged as a server fault`, async () => {
+      const logged = mock.method(console, 'error', () => {});
+      try {
+        let req = request(app).post('/transactions');
+        for (const [k, v] of Object.entries(headers)) req = req.set(k, v);
+        const res = await req.send('{"amount":1}');
+        assert.equal(res.status, status);
+        assert.equal(typeof res.body.error, 'string');
+        assert.notEqual(res.body.error, 'Internal server error');
+        assert.equal(logged.mock.callCount(), 0);
+      } finally {
+        logged.mock.restore();
+      }
+    });
+  }
+});

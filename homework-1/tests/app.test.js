@@ -34,3 +34,12 @@ describe('scaffold', () => {
     assert.equal(res.headers['x-powered-by'], undefined);
   });
 });
+
+describe('security headers', () => {
+  it('sets X-Content-Type-Options: nosniff on JSON, CSV and error responses', async () => {
+    for (const path of ['/health', '/transactions/export', '/nope']) {
+      const res = await request(app).get(path);
+      assert.equal(res.headers['x-content-type-options'], 'nosniff', path);
+    }
+  });
+});
