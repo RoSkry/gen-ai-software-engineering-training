@@ -23,7 +23,7 @@ tests/test_*.js          8 required files + fixtures/ + helpers.js
 scripts/generate-samples.js, demo/, docs/
 ```
 
-## Commands (planned in P0, not yet implemented)
+## Commands (run from homework-2/)
 - `npm start` runs the app at http://localhost:3000. `npm run dev` runs it with `node --watch`.
 - `npm test` runs `node --test "tests/test_*.js"`.
 - `npm run test:coverage` uses built-in coverage on `src/**` (excluding `src/server.js`) with lines/branches/functions ≥ 85%.
@@ -55,7 +55,9 @@ scripts/generate-samples.js, demo/, docs/
 - Build the app through `createApp(...)` with a fresh store per test. Inject `clock` for deterministic timestamps.
 - Store mutations are synchronous. Never `await` between read and write (this gives atomicity under concurrent requests).
 - Register `/tickets/import` and `/tickets/:id/auto-classify` before `/:id`. A dedicated test in `test_ticket_api.js` proves they aren't captured by `/:id`. A non-UUID `:id` → 404.
-- XML: reject `<!DOCTYPE`/`<!ENTITY`, `processEntities:false`, `isArray` for ticket/tag, `parseTagValue:false`.
+- XML: reject `<!DOCTYPE`/`<!ENTITY` (case-insensitive) BEFORE parsing; this is what makes `processEntities:true` + `htmlEntities:true` safe (built-in and numeric entities only). Also `isArray` for ticket/tag, `parseTagValue:false`.
+- Import: `src/app.js` skips the global 1 MB JSON parser for `/tickets/import` (the upload middleware reads up to 5 MB itself). CSV newlines are normalized to LF before parsing, because `csv-parse` miscounts lines with CRLF.
+- Fixtures are generated: edit `scripts/generate-samples.js`, then run `npm run samples` (deterministic). Don't hand-edit `tests/fixtures/`.
 - **Front-end security:** render all ticket data only via `textContent`/DOM APIs (`createElement`, `setAttribute`). **Never use `innerHTML`/`insertAdjacentHTML` with ticket data**; static templates only. The fixture `xss_ticket.json` must render as literal text.
 - Test files keep their exact required names. Counts are minimums: api 11, model 9, csv 6, json 5, xml 5, categorization 10, integration 5, performance 5.
 - Never commit secrets, `.env`, machine-local absolute paths or personal data.

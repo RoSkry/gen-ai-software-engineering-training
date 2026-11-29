@@ -3,7 +3,7 @@ import { AppError } from '../utils/errors.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function createTicketsRouter(service) {
+export function createTicketsRouter({ service, importService, upload }) {
   const router = Router();
 
   router.post('/', (req, res) => {
@@ -16,8 +16,14 @@ export function createTicketsRouter(service) {
     res.set('X-Total-Count', String(total)).json(items);
   });
 
-  // ROUTE ORDER: fixed-path routes such as POST /import (P3) and POST /:id/auto-classify (P4)
+  // ROUTE ORDER: fixed-path routes (POST /import, and POST /:id/auto-classify in P4)
   // MUST be registered here, above the /:id routes, so /:id can never capture them.
+
+  // ?format=csv|json|xml overrides detection by file extension / Content-Type.
+  router.post('/import', ...upload, (req, res) => {
+    const { status, summary } = importService.importFile({ ...req.importFile, format: req.query.format });
+    res.status(status).json(summary);
+  });
 
   // Express 5 has no inline regex params, so the id format is checked here.
   // A malformed id can never match a ticket, so it is a plain 404 (not a 400).

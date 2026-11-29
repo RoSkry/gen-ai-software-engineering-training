@@ -1,6 +1,6 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTestApp, seed, validTicket } from './helpers.js';
+import { createTestApp, importFixture, seed, ticketCount, validTicket } from './helpers.js';
 import { createMemoryStore } from '../src/store/memoryStore.js';
 
 const UNKNOWN_ID = '123e4567-e89b-42d3-a456-426614174000';
@@ -224,18 +224,102 @@ describe('DELETE /tickets/:id', () => {
 });
 
 describe('route order: /tickets/import and /tickets/:id/auto-classify vs /tickets/:id', () => {
-  // Today /import and /auto-classify do not exist, so these checks only prove that the :id
-  // routes never treat "import" as a ticket. The tests marked todo are completed in P3/P4.
-  test('GET/PUT/DELETE /tickets/import are plain 404 NOT_FOUND (never a ticket lookup)', async () => {
+  test('POST /tickets/import with a valid CSV reaches the import handler: 201 + import summary', async () => {
+    const csv = 'customer_id,customer_email,customer_name,subject,description\n'
+      + 'CUST-1,ann@example.com,Ann,Printer,Printer is offline since Monday\n';
+    const res = await ctx.api.post('/tickets/import').set('Content-Type', 'text/csv').send(csv);
+    assert.equal(res.status, 201, 'not a 404 from the :id param check');
+    assert.deepEqual(Object.keys(res.body).sort(), ['created_ids', 'errors', 'failed', 'format', 'successful', 'total']);
+    assert.equal(res.body.successful, 1);
+    assert.equal((await ctx.api.get(`/tickets/${res.body.created_ids[0]}`)).status, 200, 'the imported ticket exists');
+  });
+
+  test('GET/PUT/DELETE /tickets/import are plain 404 NOT_FOUND (never a ticket lookup), import untouched', async () => {
     for (const method of ['get', 'put', 'delete']) {
       const res = await ctx.api[method]('/tickets/import').send({});
       assert.equal(res.status, 404, method);
       assert.equal(res.body.error.code, 'NOT_FOUND', method);
     }
+    const stillWorks = await ctx.api.post('/tickets/import').set('Content-Type', 'application/json').send(JSON.stringify([validTicket()]));
+    assert.equal(stillWorks.status, 201);
   });
 
-  test.todo('P3: POST /tickets/import with a valid CSV -> 201 + import summary (not captured by /:id)');
   test.todo('P4: POST /tickets/:id/auto-classify -> 200 with category/confidence (not captured by /:id)');
+});
+
+describe('POST /tickets/import (transport, format detection and limits)', () => {
+  const CSV = 'customer_id,customer_email,customer_name,subject,description\nCUST-1,ann@example.com,Ann,Printer,Printer is offline since Monday\n';
+
+  test('detects the format by extension, then MIME type; ?format= overrides both', async () => {
+    const byExt = await ctx.api.post('/tickets/import').attach('file', Buffer.from(CSV), { filename: 'export.CSV', contentType: 'application/octet-stream' });
+    assert.equal(byExt.body.format, 'csv');
+
+    // Windows browsers label .csv uploads application/vnd.ms-excel.
+    const byMime = await ctx.api.post('/tickets/import').attach('file', Buffer.from(CSV), { filename: 'export', contentType: 'application/vnd.ms-excel' });
+    assert.equal(byMime.status, 201);
+    assert.equal(byMime.body.format, 'csv');
+
+    const overridden = await ctx.api.post('/tickets/import?format=csv').attach('file', Buffer.from(CSV), { filename: 'data.txt', contentType: 'text/plain' });
+    assert.equal(overridden.status, 201);
+
+    const rawWithFormat = await ctx.api.post('/tickets/import?format=CSV').set('Content-Type', 'text/plain').send(CSV);
+    assert.equal(rawWithFormat.status, 201);
+  });
+
+  test('unsupported or undetectable formats are 400 UNSUPPORTED_FORMAT', async () => {
+    const txt = await importFixture(ctx, 'unsupported.txt');
+    assert.equal(txt.status, 400);
+    assert.equal(txt.body.error.code, 'UNSUPPORTED_FORMAT');
+
+    const yaml = await ctx.api.post('/tickets/import?format=yaml').attach('file', Buffer.from(CSV), 'a.csv');
+    assert.equal(yaml.status, 400);
+    assert.match(yaml.body.error.message, /csv, json, xml/);
+  });
+
+  test('missing file, wrong field name, two files and a broken multipart body are 400', async () => {
+    const none = await ctx.api.post('/tickets/import');
+    assert.equal(none.status, 400);
+    assert.equal(none.body.error.code, 'NO_FILE');
+
+    const fieldOnly = await ctx.api.post('/tickets/import').field('note', 'no file here');
+    assert.equal(fieldOnly.body.error.code, 'NO_FILE');
+
+    const wrongField = await ctx.api.post('/tickets/import').attach('upload', Buffer.from(CSV), 'a.csv');
+    assert.equal(wrongField.status, 400);
+    assert.equal(wrongField.body.error.code, 'UNEXPECTED_FILE');
+
+    const twoFiles = await ctx.api.post('/tickets/import').attach('file', Buffer.from(CSV), 'a.csv').attach('file', Buffer.from(CSV), 'b.csv');
+    assert.equal(twoFiles.status, 400);
+    assert.equal(twoFiles.body.error.code, 'UNEXPECTED_FILE');
+
+    const broken = await ctx.api.post('/tickets/import')
+      .set('Content-Type', 'multipart/form-data; boundary=XYZ')
+      .send('--XYZ\r\nContent-Disposition: form-data; name="file"; filename="a.csv"\r\n\r\nunterminated');
+    assert.equal(broken.status, 400);
+    assert.equal(broken.body.error.code, 'MALFORMED_MULTIPART');
+
+    assert.equal(await ticketCount(ctx), 0);
+  });
+
+  test('files over 5 MB are 413, as multipart or raw body', async () => {
+    const big = Buffer.alloc(5 * 1024 * 1024 + 1, 'a');
+    const multipart = await ctx.api.post('/tickets/import').attach('file', big, 'big.csv');
+    assert.equal(multipart.status, 413);
+    assert.equal(multipart.body.error.code, 'PAYLOAD_TOO_LARGE');
+
+    const raw = await ctx.api.post('/tickets/import').set('Content-Type', 'text/csv').send(big.toString());
+    assert.equal(raw.status, 413);
+    assert.equal(raw.body.error.code, 'PAYLOAD_TOO_LARGE');
+  });
+
+  test('more than 10,000 records is 413 TOO_MANY_RECORDS and nothing is stored', async () => {
+    const rows = Array.from({ length: 10_001 }, (_, i) => `C${i},u${i}@example.com,U,S,Description ${i}`);
+    const csv = `customer_id,customer_email,customer_name,subject,description\n${rows.join('\n')}\n`;
+    const res = await ctx.api.post('/tickets/import').set('Content-Type', 'text/csv').send(csv);
+    assert.equal(res.status, 413);
+    assert.equal(res.body.error.code, 'TOO_MANY_RECORDS');
+    assert.equal(await ticketCount(ctx), 0);
+  });
 });
 
 describe('memory store', () => {

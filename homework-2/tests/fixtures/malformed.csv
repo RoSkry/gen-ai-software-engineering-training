@@ -1,0 +1,3 @@
+customer_id,customer_email,customer_name,subject,description
+CUST-1,a@example.com,Ann,Login broken,"This description never closes its quote
+CUST-2,b@example.com,Bob,Other,Second row

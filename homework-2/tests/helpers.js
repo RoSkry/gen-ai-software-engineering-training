@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createMemoryStore } from '../src/store/memoryStore.js';
@@ -27,6 +28,23 @@ export const validTicket = (overrides = {}) => ({
   description: 'I reset my password but the login page still rejects it.',
   ...overrides,
 });
+
+/** Raw bytes of a file in tests/fixtures/. */
+export const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
+
+/** POST /tickets/import as multipart (field "file"), like the UI does. */
+export function importFixture(ctx, name, { query = '', filename = name, contentType } = {}) {
+  return ctx.api
+    .post(`/tickets/import${query}`)
+    .attach('file', fixture(name), contentType ? { filename, contentType } : filename);
+}
+
+/** POST /tickets/import with the file as the raw request body (cURL style). */
+export function importRaw(ctx, body, contentType, query = '') {
+  return ctx.api.post(`/tickets/import${query}`).set('Content-Type', contentType).send(body);
+}
+
+export const ticketCount = async (ctx) => (await ctx.api.get('/tickets')).body.length;
 
 /** Create a ticket through the API and advance the clock so created_at values differ. */
 export async function seed(ctx, overrides = {}) {

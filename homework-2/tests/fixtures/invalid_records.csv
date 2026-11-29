@@ -1,0 +1,6 @@
+customer_id,customer_email,customer_name,subject,description,category,priority,status,assigned_to,tags,metadata_source,metadata_browser,metadata_device_type
+CUST-9000,elif.berg0@example.com,Elif Berg,Cannot log in after password reset,"The 2FA code from my authenticator app is rejected every time, so I cannot sign in. We can't access anything right now.",account_access,urgent,new,,account;login,web_form,Firefox 133,desktop
+CUST-9001,not-an-email,Kofi Yilmaz,Sync keeps failing,"The dashboard shows ""Error 500"" after the latest update and nothing loads. This is blocking our release, please help asap.",technical_issue,high,in_progress,agent-2,error,email,Edge 131,mobile
+CUST-9100,elif.berg0@example.com,Elif Berg,Cannot log in after password reset,Too short,account_access,urgent,new,,account;login,web_form,Firefox 133,desktop
+CUST-9101,kofi.yilmaz1@example.com,Kofi Yilmaz,Sync keeps failing,"The dashboard shows ""Error 500"" after the latest update and nothing loads. This is blocking our release, please help asap.",spam,p0,in_progress,agent-2,error,email,Edge 131,mobile
+CUST-9001,kofi.yilmaz1@example.com,Kofi Yilmaz,Sync keeps failing,"The dashboard shows ""Error 500"" after the latest update and nothing loads. This is blocking our release, please help asap.",technical_issue,high,in_progress,agent-2,error,email,Edge 131,mobile
