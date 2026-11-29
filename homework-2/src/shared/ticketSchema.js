@@ -15,7 +15,7 @@ export const LIMITS = Object.freeze({
 
 // Fields owned by the server. Client-supplied values are silently dropped (never trusted),
 // including during imports.
-export const SERVER_FIELDS = ['id', 'created_at', 'updated_at', 'resolved_at', 'classification'];
+export const SERVER_FIELDS = ['id', 'created_at', 'updated_at', 'resolved_at', 'classification', 'classification_history'];
 
 const REQUIRED_FIELDS = ['customer_id', 'customer_email', 'customer_name', 'subject', 'description'];
 const ALLOWED_FIELDS = [

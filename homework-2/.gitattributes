@@ -1,0 +1,3 @@
+# Test fixtures are byte-exact test data (e.g. RFC 4180 CRLF CSV with LF inside quoted cells).
+# Never let core.autocrlf rewrite their line endings.
+tests/fixtures/* -text

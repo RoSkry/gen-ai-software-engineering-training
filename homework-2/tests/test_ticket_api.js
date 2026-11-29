@@ -244,7 +244,20 @@ describe('route order: /tickets/import and /tickets/:id/auto-classify vs /ticket
     assert.equal(stillWorks.status, 201);
   });
 
-  test.todo('P4: POST /tickets/:id/auto-classify -> 200 with category/confidence (not captured by /:id)');
+  test('POST /tickets/:id/auto-classify reaches the classifier: 200, and only classification fields change', async () => {
+    const created = await seed(ctx, { subject: 'Refund', description: 'I was charged twice, please refund me.' });
+    const res = await ctx.api.post(`/tickets/${created.id}/auto-classify`);
+    assert.equal(res.status, 200, 'not a 404/405 from the /:id routes');
+    assert.equal(res.body.category, 'billing_question');
+    assert.equal(typeof res.body.confidence, 'number');
+
+    const after = (await ctx.api.get(`/tickets/${created.id}`)).body;
+    const changed = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(created[k])).sort();
+    assert.deepEqual(changed, ['category', 'classification', 'classification_history', 'updated_at']);
+
+    // "import" is never treated as a ticket id by the auto-classify route either.
+    assert.equal((await ctx.api.post('/tickets/import/auto-classify')).status, 404);
+  });
 });
 
 describe('POST /tickets/import (transport, format detection and limits)', () => {

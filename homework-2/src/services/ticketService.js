@@ -1,6 +1,22 @@
 import { CATEGORIES, PRIORITIES, STATUSES, validateTicket } from '../shared/ticketSchema.js';
 import { createTicket, parseTicketInput } from '../models/ticket.js';
 import { AppError } from '../utils/errors.js';
+import { classify } from './classifier.js';
+import { applyAutoClassification, applyManualClassification, CLASSIFIED_FIELDS } from './classification.js';
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Read an optional boolean flag from the query string ("true"/"false"/"1"/"0").
+ * Returns undefined when absent or empty; throws a 400 for any other value.
+ */
+export function parseQueryFlag(query, name) {
+  const value = query?.[name];
+  if (value === undefined || value === '') return undefined;
+  if (typeof value === 'string' && /^(true|false|1|0)$/i.test(value)) return /^(true|1)$/i.test(value);
+  throw new AppError(400, 'VALIDATION_ERROR', 'Invalid query parameters',
+    [{ field: name, message: 'must be true, false, 1 or 0' }]);
+}
 
 const CLOSED_STATUSES = ['resolved', 'closed'];
 const CLIENT_FIELDS = [
@@ -70,10 +86,84 @@ function matches(ticket, f) {
   return true;
 }
 
-export function createTicketService({ store, clock }) {
+export function createTicketService({ store, clock, logger }) {
+  const logDecision = (ticketId, entry) => {
+    logger.info('classification decision', {
+      ticket_id: ticketId,
+      source: entry.source,
+      category: entry.category,
+      priority: entry.priority,
+      confidence: entry.confidence,
+      keywords_found: entry.keywords_found,
+      applied_fields: entry.applied_fields,
+      skipped_fields: entry.skipped_fields,
+      forced: entry.forced,
+    });
+  };
+
   return {
-    create(input) {
-      return store.insert(createTicket(input, { clock }));
+    /**
+     * Create a ticket. `autoClassify` (from ?auto_classify=) can be overridden per request by an
+     * `auto_classify` boolean in the body. Category/priority supplied explicitly always win over
+     * auto-classification and are recorded as a manual override.
+     */
+    create(input, { autoClassify = false } = {}) {
+      let fields = input;
+      let flag = autoClassify;
+      if (isPlainObject(input) && 'auto_classify' in input) {
+        const { auto_classify: bodyFlag, ...rest } = input;
+        fields = rest;
+        if (typeof bodyFlag === 'boolean') {
+          flag = bodyFlag;
+        } else if (bodyFlag !== undefined && bodyFlag !== null) {
+          // Report the flag together with every other field error in ONE 400.
+          const { errors } = validateTicket(fields);
+          throw new AppError(400, 'VALIDATION_ERROR', 'Ticket validation failed',
+            [{ field: 'auto_classify', message: 'must be a boolean' }, ...errors]);
+        }
+      }
+
+      const ticket = createTicket(fields, { clock });
+      const explicit = CLASSIFIED_FIELDS.filter((f) => fields[f] !== undefined);
+      const now = ticket.created_at;
+      if (explicit.length > 0) {
+        logDecision(ticket.id, applyManualClassification(ticket, explicit, { now, via: 'create' }));
+      }
+      if (flag) {
+        logDecision(ticket.id, applyAutoClassification(ticket, classify(ticket), { now }));
+      }
+      return store.insert(ticket);
+    },
+
+    /**
+     * POST /tickets/:id/auto-classify. Overridden fields are kept unless `force`, which
+     * applies everything and clears the override.
+     */
+    autoClassify(id, { force = false } = {}) {
+      const ticket = this.get(id);
+      const result = classify(ticket);
+      const now = clock.now().toISOString();
+      const entry = applyAutoClassification(ticket, result, { force, now });
+      ticket.updated_at = now;
+      const saved = store.replace(id, ticket);
+      logDecision(id, entry);
+      return {
+        category: result.category,
+        priority: result.priority,
+        confidence: result.confidence,
+        reasoning: result.reasoning,
+        keywords_found: result.keywords_found,
+        scores: result.scores,
+        applied: entry.skipped_fields.length === 0,
+        applied_fields: entry.applied_fields,
+        skipped_fields: entry.skipped_fields,
+        ticket: saved,
+      };
+    },
+
+    classifications(id) {
+      const ticket = this.get(id);
+      return { ticket_id: id, classification: ticket.classification, history: ticket.classification_history };
     },
 
     get(id) {
@@ -116,6 +206,10 @@ export function createTicketService({ store, clock }) {
 
       const now = clock.now().toISOString();
       merged.updated_at = now;
+      const manual = CLASSIFIED_FIELDS.filter((f) => fields[f] !== undefined);
+      if (manual.length > 0) {
+        logDecision(id, applyManualClassification(merged, manual, { now, via: 'update' }));
+      }
       if (fields.status !== undefined) {
         if (CLOSED_STATUSES.includes(merged.status)) {
           // resolved -> closed keeps the original resolution time

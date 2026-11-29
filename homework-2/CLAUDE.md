@@ -45,7 +45,9 @@ scripts/generate-samples.js, demo/, docs/
 - Import status: malformed/empty/unsupported/DOCTYPE → 400. All valid → 201. Partial → 207. None valid → 422. Oversize → 413. The summary body is `{ total, successful, failed, errors[{index,line?,field,message}], created_ids }`.
 - `bug_report` needs reproduction signals (steps to reproduce, expected/actual, numbered steps). Otherwise bug/error/crash words map to `technical_issue`.
 - Confidence: `round(0.6·share + 0.4·min(1, top/4), 2)`. No keyword match → `other` with confidence 0.2. Priority tiers are checked urgent → high → low, else medium.
-- Manual override: an explicit category/priority sets `classification.manual_override`. Auto-classify then returns `applied:false` unless `?force=true`.
+- Manual override is per field: an explicit category/priority (create, PUT, or a value in an imported file) is added to `classification.overridden_fields`. Auto-classify skips those fields (`applied:false`, `skipped_fields`) unless `?force=true`, which applies everything and clears the override.
+- Classification: `src/services/classifier.js` is pure (keyword tables + confidence formula). `src/services/classification.js` records decisions in `ticket.classification` and `ticket.classification_history`. Every decision is also logged as `classification decision`. `auto_classify` works as a query flag on POST /tickets and /tickets/import, and as a boolean in the create body (the body wins).
+- Keyword rule to remember: no bare `account` keyword (it matched "accounting"). "suggestion" is both a feature_request keyword and a LOW-priority keyword (TASKS.md).
 - CSV: `tags` are semicolon-separated in one column. Metadata uses the flat columns `metadata_source`, `metadata_browser` and `metadata_device_type`.
 - Upload: multipart field `file` (5 MB, 1 file), or a raw body with `text/csv`, `application/json` or `application/xml`. `?format=` overrides detection.
 - PUT is a partial merge, and the merged ticket is re-validated. Unknown fields → 400.

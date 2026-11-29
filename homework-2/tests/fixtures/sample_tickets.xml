@@ -404,7 +404,7 @@ Expected: the current month. Actual: January is shown.</description>
     <customer_email>hiro.silva21@example.com</customer_email>
     <customer_name>Hiro Silva</customer_name>
     <subject>Add dark mode</subject>
-    <description>Suggestion: allow editing tags on many tickets at once. We can&apos;t access anything right now.</description>
+    <description>Idea: allow editing tags on many tickets at once. We can&apos;t access anything right now.</description>
     <category>feature_request</category>
     <priority>urgent</priority>
     <status>in_progress</status>

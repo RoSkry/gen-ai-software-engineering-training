@@ -16,8 +16,14 @@ export function createTestClock(startIso = '2026-03-01T10:00:00.000Z') {
 export function createTestApp() {
   const clock = createTestClock();
   const store = createMemoryStore();
-  const app = createApp({ store, clock, logger: { info() {}, error() {} } });
-  return { app, store, clock, api: request(app) };
+  // Silent logger that records every call, so tests can assert on logged decisions.
+  const logs = [];
+  const logger = {
+    info: (message, fields) => logs.push({ level: 'info', message, ...fields }),
+    error: (message, fields) => logs.push({ level: 'error', message, ...fields }),
+  };
+  const app = createApp({ store, clock, logger });
+  return { app, store, clock, logs, api: request(app) };
 }
 
 export const validTicket = (overrides = {}) => ({

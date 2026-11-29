@@ -8,7 +8,7 @@ CUST-1005,kofi.yilmaz5@example.com,<img src=x onerror=alert(1)>,<script>alert(1)
 CUST-1006,hiro.wang6@example.com,Hiro Wang,Password reset email never arrives,"The 2FA code from my authenticator app is rejected every time, so I cannot sign in. Purely cosmetic, no rush.",account_access,low,in_progress,,account,email,Safari 18.1,desktop
 CUST-1007,ines.berg7@example.com,Ines Berg,Sync keeps failing,"Data sync fails with a timeout error, so the mobile app shows stale data. This looks like a security problem.",,,waiting_customer,agent-3,upload;crash,api,Chrome 131,mobile
 CUST-1008,bruno.fischer8@example.com,Bruno Fischer,Charged twice this month,My credit card was charged twice for the March subscription payment. This is important for our team this week.,billing_question,high,resolved,agent-4,refund,chat,Firefox 133,tablet
-CUST-1009,priya.mensah9@example.com,Priya Mensah,Support for SSO login,Suggestion: allow editing tags on many tickets at once.,feature_request,medium,closed,,idea;export,phone,Safari 18.1,desktop
+CUST-1009,priya.mensah9@example.com,Priya Mensah,Support for SSO login,Idea: allow editing tags on many tickets at once.,feature_request,medium,closed,,idea;export,phone,Safari 18.1,desktop
 CUST-1010,alice.mensah10@example.com,Alice Mensah,Avatar upload rotates the photo,"Steps to reproduce:
 1. Upload a portrait photo as avatar
 2. Reload the page
@@ -38,7 +38,7 @@ CUST-1029,chen.kowalski29@example.com,Chen Kowalski,Where can I find the API doc
 CUST-1030,elif.yilmaz30@example.com,Elif Yilmaz,Locked out of my account,"I reset my password this morning but the login page still says the password is wrong. Purely cosmetic, no rush.",account_access,low,new,,2fa;account,web_form,Firefox 133,desktop
 CUST-1031,chen.moreau31@example.com,Chen Moreau,App crashes when exporting a report,Uploading files larger than 10 MB fails with a network error. This looks like a security problem.,,,in_progress,agent-2,sync,email,Chrome 131,mobile
 CUST-1032,mateo.okafor32@example.com,Mateo Okafor,Payment method declined,"I cancelled my plan last week, when will I get the refund? This is important for our team this week.",billing_question,high,waiting_customer,agent-3,refund;billing,api,Samsung Internet 26,tablet
-CUST-1033,olek.okafor33@example.com,Olek Okafor,Bulk edit for tags,Suggestion: allow editing tags on many tickets at once.,feature_request,medium,resolved,,enhancement;export,chat,Firefox 133,desktop
+CUST-1033,olek.okafor33@example.com,Olek Okafor,Bulk edit for tags,Idea: allow editing tags on many tickets at once.,feature_request,medium,resolved,,enhancement;export,chat,Firefox 133,desktop
 CUST-1034,bruno.haddad34@example.com,Bruno Haddad,Date picker shows the wrong month,"To reproduce, add three items priced 0.10 to the cart. Expected total 0.30, actual total 0.31. Only a minor issue.",bug_report,low,closed,agent-5,calculation,phone,Firefox 133,mobile
 CUST-1035,jonas.wang35@example.com,Jonas Wang,Feedback on onboarding call,Just wanted to say the onboarding call last week was very helpful. This is critical: production down for our whole team.,,,new,agent-1,docs,web_form,Firefox 133,tablet
 CUST-1036,grace.fischer36@example.com,Grace Fischer,Locked out of my account,My account was locked after three failed login attempts and the unlock link has expired.,account_access,medium,in_progress,,password;2fa,email,Firefox 133,desktop

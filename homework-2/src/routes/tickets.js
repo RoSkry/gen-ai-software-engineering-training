@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { AppError } from '../utils/errors.js';
+import { parseQueryFlag } from '../services/ticketService.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createTicketsRouter({ service, importService, upload }) {
   const router = Router();
 
+  // ?auto_classify=true, or "auto_classify": true in the body (the body wins).
   router.post('/', (req, res) => {
-    const ticket = service.create(req.body);
+    const ticket = service.create(req.body, { autoClassify: parseQueryFlag(req.query, 'auto_classify') });
     res.status(201).location(`/tickets/${ticket.id}`).json(ticket);
   });
 
@@ -16,12 +18,18 @@ export function createTicketsRouter({ service, importService, upload }) {
     res.set('X-Total-Count', String(total)).json(items);
   });
 
-  // ROUTE ORDER: fixed-path routes (POST /import, and POST /:id/auto-classify in P4)
-  // MUST be registered here, above the /:id routes, so /:id can never capture them.
+  // ROUTE ORDER: fixed-path routes (POST /import, POST /:id/auto-classify,
+  // GET /:id/classifications) are registered above the plain /:id routes, so /:id can never
+  // capture them. tests/test_ticket_api.js has a test that proves it.
 
   // ?format=csv|json|xml overrides detection by file extension / Content-Type.
+  // ?auto_classify=true classifies every imported record (values in the file still win).
   router.post('/import', ...upload, (req, res) => {
-    const { status, summary } = importService.importFile({ ...req.importFile, format: req.query.format });
+    const { status, summary } = importService.importFile({
+      ...req.importFile,
+      format: req.query.format,
+      autoClassify: parseQueryFlag(req.query, 'auto_classify'),
+    });
     res.status(status).json(summary);
   });
 
@@ -30,6 +38,15 @@ export function createTicketsRouter({ service, importService, upload }) {
   router.param('id', (_req, _res, next, id) => {
     if (!UUID_RE.test(id)) return next(new AppError(404, 'NOT_FOUND', `Ticket not found: ${id}`));
     return next();
+  });
+
+  // ?force=true also overwrites manually set (overridden) category/priority.
+  router.post('/:id/auto-classify', (req, res) => {
+    res.json(service.autoClassify(req.params.id, { force: parseQueryFlag(req.query, 'force') ?? false }));
+  });
+
+  router.get('/:id/classifications', (req, res) => {
+    res.json(service.classifications(req.params.id));
   });
 
   router.get('/:id', (req, res) => {

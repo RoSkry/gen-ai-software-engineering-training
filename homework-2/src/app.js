@@ -25,7 +25,7 @@ export function createApp({ store = createMemoryStore(), clock = systemClock, lo
   const app = express();
   app.disable('x-powered-by');
   app.locals.deps = { store, clock, logger };
-  const ticketService = createTicketService({ store, clock });
+  const ticketService = createTicketService({ store, clock, logger });
   const importService = createImportService({ ticketService, logger, maxRecords: config.importMaxRecords });
   const upload = createUploadMiddleware({ maxBytes: config.importMaxBytes });
 

@@ -65,7 +65,9 @@ const TEXT = {
       'It would be great to have a dark mode option for the web app.',
       'Feature request: please add an option to export tickets to Excel.',
       'We would like single sign-on support, an enhancement our IT team keeps asking for.',
-      'Suggestion: allow editing tags on many tickets at once.',
+      // Not "Suggestion:": TASKS.md makes "suggestion" a LOW-priority keyword, which would
+      // contradict the priority this generator intends for the ticket.
+      'Idea: allow editing tags on many tickets at once.',
     ],
     tags: ['enhancement', 'ui', 'export', 'idea'],
   },

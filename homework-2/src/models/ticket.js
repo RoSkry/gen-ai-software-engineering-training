@@ -40,5 +40,7 @@ export function createTicket(input, { clock, idGenerator = randomUUID }) {
     assigned_to: fields.assigned_to ?? null,
     tags: fields.tags ?? [],
     metadata: { source: 'api', ...fields.metadata },
+    classification: null, // set by auto-classification or a manual category/priority
+    classification_history: [],
   };
 }

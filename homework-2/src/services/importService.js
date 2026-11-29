@@ -10,10 +10,11 @@ import { detectFormat, parseFile } from '../parsers/index.js';
 export function createImportService({ ticketService, logger, maxRecords }) {
   return {
     /**
-     * @param {{buffer: Buffer, filename?: string, mimetype?: string, format?: string}} file
+     * @param {{buffer: Buffer, filename?: string, mimetype?: string, format?: string, autoClassify?: boolean}} file
+     *        autoClassify: classify every record; category/priority present in the file still win.
      * @returns {{status: number, summary: object}} 201 all valid, 207 partial, 422 none valid
      */
-    importFile({ buffer, filename, mimetype, format }) {
+    importFile({ buffer, filename, mimetype, format, autoClassify = false }) {
       const detected = detectFormat({ format, filename, mimetype });
       const records = parseFile(buffer, detected);
       if (records.length > maxRecords) {
@@ -24,7 +25,7 @@ export function createImportService({ ticketService, logger, maxRecords }) {
       const errors = [];
       records.forEach(({ data, line }, index) => {
         try {
-          createdIds.push(ticketService.create(data).id);
+          createdIds.push(ticketService.create(data, { autoClassify }).id);
         } catch (err) {
           if (err.name !== 'AppError' || err.status !== 400) throw err;
           for (const detail of err.details ?? [{ field: 'record', message: err.message }]) {
