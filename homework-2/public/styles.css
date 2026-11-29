@@ -196,7 +196,9 @@ dialog {
   border: 1px solid var(--border); border-radius: var(--radius);
 }
 dialog::backdrop { background: rgb(8 12 18 / 60%); }
-.ticket-form, .import-form { display: grid; gap: 0.75rem; }
+/* minmax(0, 1fr): a plain grid column cannot shrink below its content, so a wide table would
+   widen the whole dialog instead of scrolling inside .table-wrap. */
+.ticket-form, .import-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .field { display: grid; gap: 0.2rem; min-width: 0; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
@@ -213,7 +215,13 @@ dialog::backdrop { background: rgb(8 12 18 / 60%); }
 .stat-value { display: block; font-size: 1.4rem; font-weight: 700; }
 .stat-name { color: var(--muted); font-size: 0.85rem; }
 .table-wrap { overflow-x: auto; max-height: 40dvh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
-.errors-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+/* body sets overflow-wrap:anywhere so long customer strings cannot widen the page. Inherited by a
+   table, that makes EVERY character a break opportunity when the browser picks column widths, so
+   the columns collapse and words are cut in half ("Reco/rd", "descriptio/n"). break-word keeps
+   words whole: only a string longer than its column breaks, and .table-wrap scrolls if the table
+   is still too wide. */
+.errors-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; overflow-wrap: break-word; }
+.errors-table th { white-space: nowrap; }
 .errors-table caption { text-align: left; font-weight: 600; padding: 0.4rem 0.6rem; }
 .errors-table th, .errors-table td { text-align: left; padding: 0.35rem 0.6rem; border-top: 1px solid var(--border); vertical-align: top; }
 .errors-table th { background: var(--surface-2); position: sticky; top: 0; }
@@ -247,6 +255,7 @@ dialog::backdrop { background: rgb(8 12 18 / 60%); }
   .filter:first-child, .filter-search { grid-column: 1 / -1; }
   .facts { grid-template-columns: 1fr; gap: 0; }
   .facts dd { margin-bottom: 0.5rem; }
+  .errors-table th, .errors-table td { padding: 0.35rem 0.4rem; }
   .app-header { padding: 0.6rem 0.75rem; }
   .actions .btn { flex: 1 1 auto; }
 }

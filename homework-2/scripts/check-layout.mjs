@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Phone-width layout check: fails if any view of the UI overflows horizontally.
+// Phone-width layout check: fails if any view of the UI overflows horizontally or if a word in
+// the import error table is broken across lines.
 //
 //   npm run check:layout                      # starts the app itself, seeds the sample files
 //   npm run check:layout -- --widths=375,390  # other widths (default 320,360,375,390,414)
@@ -50,7 +51,20 @@ function measure() {
   const box = dialog?.getBoundingClientRect();
   const describe = (el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '')
     + (typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : '');
+  // A table cell holding ONE word (a field name, "Record", "Line") that wraps onto several lines
+  // was broken in the middle of the word ("Reco/rd", "descriptio/n").
+  const brokenCells = [...document.querySelectorAll('.errors-table th, .errors-table td')]
+    .filter((cell) => {
+      if (!/^\S+$/.test(cell.textContent.trim())) return false;
+      // One line box per line the text occupies. (The cell's own height is no use: a cell is
+      // stretched to the height of its row.) One word on more than one line = broken word.
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getClientRects().length > 1;
+    })
+    .map((cell) => cell.textContent.trim());
   return {
+    brokenCells,
     layoutWidth: window.innerWidth,
     docOverflow: de.scrollWidth - de.clientWidth,
     dialogOverflow: dialog ? dialog.scrollWidth - dialog.clientWidth : 0,
@@ -171,6 +185,7 @@ try {
       if (m.docOverflow > 0) problems.push(`page is ${m.docOverflow}px wider than the viewport`);
       if (m.dialogOverflow > 0) problems.push(`dialog scrolls horizontally by ${m.dialogOverflow}px`);
       if (m.dialogOutside) problems.push('dialog extends outside the viewport');
+      if (m.brokenCells.length) problems.push(`words broken across lines in the error table: ${m.brokenCells.join(', ')}`);
       if (problems.length && m.offenders.length) problems.push(`sticking out: ${m.offenders.join(', ')}`);
       results.push({ width, view, problems });
       console.log(`${problems.length ? 'FAIL' : 'PASS'}  ${String(width).padStart(3)}px  ${view.padEnd(6)} ${problems.join('; ')}`);
@@ -218,7 +233,7 @@ try {
 if (process.exitCode === undefined) {
   const failed = results.filter((r) => r.problems.length);
   console.log(failed.length
-    ? `\n${failed.length} of ${results.length} checks FAILED: horizontal overflow at ${[...new Set(failed.map((r) => r.width))].join(', ')}px`
+    ? `\n${failed.length} of ${results.length} checks FAILED: layout problems at ${[...new Set(failed.map((r) => r.width))].join(', ')}px`
     : `\nAll ${results.length} checks passed (${WIDTHS.join(', ')}px x list, detail, form, import).`);
   process.exitCode = failed.length ? 1 : 0;
 }
