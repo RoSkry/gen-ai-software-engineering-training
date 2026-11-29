@@ -1,0 +1,67 @@
+# CLAUDE.md — Homework 2: Intelligent Customer Support System
+
+Ticket management system: a REST API that imports tickets from CSV/JSON/XML, auto-classifies them (category + priority), and a web UI for agents.
+The full spec is in `TASKS.md`. The approved plan (phases, acceptance criteria, model choice per phase) is in `docs/PLAN.md`. Follow it phase by phase.
+
+## Stack and constraints
+- Node.js 22+, Express 5, **ES modules** (`"type": "module"`). In-memory storage only (no DB).
+- Front-end: plain HTML/CSS/JS, native ES modules, **no build step**, served by the same Express app (same origin, so no CORS needed; optional CORS only when `CORS_ORIGIN` is set).
+- Tests: `node:test` + `supertest`. Dependencies kept minimal: `express@5`, `multer@2`, `csv-parse`, `fast-xml-parser`; dev: `supertest`. Use `crypto.randomUUID` for ids.
+
+## Layout
+```
+src/server.js            bootstrap only (excluded from coverage)
+src/app.js               createApp({ store, clock, logger }) factory
+src/routes/tickets.js    import + /:id/auto-classify registered BEFORE /:id
+src/services/            ticketService, importService, classifier (pure)
+src/parsers/             csv, json, xml, index (format detection)
+src/shared/ticketSchema.js  enums + validateTicket(); no Node imports; also served at /shared for the browser
+src/store/memoryStore.js Map-based, synchronous, structuredClone on read/write
+src/middleware/, src/utils/ (AppError, logger, clock)
+public/                  UI (index.html, styles.css, js/)
+tests/test_*.js          8 required files + fixtures/ + helpers.js
+scripts/generate-samples.js, demo/, docs/
+```
+
+## Commands (planned in P0, not yet implemented)
+- `npm start` runs the app at http://localhost:3000. `npm run dev` runs it with `node --watch`.
+- `npm test` runs `node --test "tests/test_*.js"`.
+- `npm run test:coverage` uses built-in coverage on `src/**` (excluding `src/server.js`) with lines/branches/functions ≥ 85%.
+- `npm run samples` regenerates the fixtures (seeded, deterministic).
+
+## Ticket model
+- Required: `customer_id`, `customer_email` (valid email, ≤254), `customer_name`, `subject` (1–200, trimmed), `description` (10–2000, trimmed).
+- `category`: account_access | technical_issue | billing_question | feature_request | bug_report | other (default `other`)
+- `priority`: urgent | high | medium | low (default `medium`). `status`: new | in_progress | waiting_customer | resolved | closed (default `new`)
+- `tags`: string[]. `metadata`: { source: web_form|email|api|chat|phone, browser: string, device_type: desktop|mobile|tablet }
+- Server-owned (client values ignored, including on import): `id`, `created_at`, `updated_at`, `resolved_at` (set on resolved/closed, cleared on reopen). Timestamps are ISO 8601 UTC.
+- The validator collects **all** field errors.
+
+## Endpoints
+`POST /tickets` (`auto_classify` flag) · `POST /tickets/import` · `GET /tickets?category&priority&status&assigned_to&customer_id&tag&q` (AND) ·
+`GET|PUT|DELETE /tickets/:id` · `POST /tickets/:id/auto-classify[?force=true]` · `GET /tickets/:id/classifications` · `GET /health`
+
+## Key decisions (details in docs/PLAN.md §2)
+- Import status: malformed/empty/unsupported/DOCTYPE → 400. All valid → 201. Partial → 207. None valid → 422. Oversize → 413. The summary body is `{ total, successful, failed, errors[{index,line?,field,message}], created_ids }`.
+- `bug_report` needs reproduction signals (steps to reproduce, expected/actual, numbered steps). Otherwise bug/error/crash words map to `technical_issue`.
+- Confidence: `round(0.6·share + 0.4·min(1, top/4), 2)`. No keyword match → `other` with confidence 0.2. Priority tiers are checked urgent → high → low, else medium.
+- Manual override: an explicit category/priority sets `classification.manual_override`. Auto-classify then returns `applied:false` unless `?force=true`.
+- CSV: `tags` are semicolon-separated in one column. Metadata uses the flat columns `metadata_source`, `metadata_browser` and `metadata_device_type`.
+- Upload: multipart field `file` (5 MB, 1 file), or a raw body with `text/csv`, `application/json` or `application/xml`. `?format=` overrides detection.
+- PUT is a partial merge, and the merged ticket is re-validated. Unknown fields → 400.
+- Error envelope: `{ "error": { "code", "message", "details": [{ "field", "message" }] } }`.
+
+## Conventions
+- Build the app through `createApp(...)` with a fresh store per test. Inject `clock` for deterministic timestamps.
+- Store mutations are synchronous. Never `await` between read and write (this gives atomicity under concurrent requests).
+- Register `/tickets/import` and `/tickets/:id/auto-classify` before `/:id`. A dedicated test in `test_ticket_api.js` proves they aren't captured by `/:id`. A non-UUID `:id` → 404.
+- XML: reject `<!DOCTYPE`/`<!ENTITY`, `processEntities:false`, `isArray` for ticket/tag, `parseTagValue:false`.
+- **Front-end security:** render all ticket data only via `textContent`/DOM APIs (`createElement`, `setAttribute`). **Never use `innerHTML`/`insertAdjacentHTML` with ticket data**; static templates only. The fixture `xss_ticket.json` must render as literal text.
+- Test files keep their exact required names. Counts are minimums: api 11, model 9, csv 6, json 5, xml 5, categorization 10, integration 5, performance 5.
+- Never commit secrets, `.env`, machine-local absolute paths or personal data.
+
+## Memory (claude-mem)
+- claude-mem hooks are **blocked by Claude Code's default plugin security policy** on this machine, so there is **no automatic capture**.
+- Start the claude-mem worker manually before a session that needs memory.
+- Save durable facts **explicitly** with `save_memory` under project `homework-2`: decisions, pitfalls and fixes, run commands. Recall with search → timeline → get_observations.
+- The plugin also indexes other projects. `docs/memory-setup.md`, exports and screenshots must show **only homework-2 entries**, with no other project names and no absolute paths or usernames.
