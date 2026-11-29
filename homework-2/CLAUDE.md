@@ -64,6 +64,9 @@ scripts/generate-samples.js, demo/, docs/
 - Fixtures are generated: edit `scripts/generate-samples.js`, then run `npm run samples` (deterministic). Don't hand-edit `tests/fixtures/`.
 - **Front-end security:** render all ticket data only via `textContent`/DOM APIs (`createElement`, `setAttribute`). **Never use `innerHTML`/`insertAdjacentHTML` with ticket data**; static templates only. The fixture `xss_ticket.json` must render as literal text.
 - Test files keep their exact required names. Counts are minimums: api 11, model 9, csv 6, json 5, xml 5, categorization 10, integration 5, performance 5.
+- `tests/live.js` (not a test file: it does not match `test_*.js`) starts the app on a real HTTP port with the real clock and logger. `test_integration.js` and `test_performance.js` use it. It sets `NODE_ENV=test` itself because `node --test` leaves it undefined, and without it the logger prints a JSON line per request.
+- Time requests in benchmarks through `srv.fast()` (keep-alive `node:http`), not `fetch`: fetch costs ~4 ms per request on Windows whatever the endpoint, so it measures the client. Budgets live in one `BUDGET` constant in `test_performance.js` (10x-50x headroom); never loosen one to make a run pass without finding out why it was slow.
+- Coverage only reports files a test loads. `test_ticket_model.js` imports every `src/` module (except `server.js`) so a new file cannot silently drop out of the report.
 - Never commit secrets, `.env`, machine-local absolute paths or personal data.
 
 ## Memory (claude-mem)

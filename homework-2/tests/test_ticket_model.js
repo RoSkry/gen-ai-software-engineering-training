@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import express from 'express';
 import request from 'supertest';
 import {
@@ -243,5 +243,21 @@ describe('shared schema module', () => {
     const source = readFileSync(new URL('../src/shared/ticketSchema.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /^\s*import\s/m);
     assert.doesNotMatch(source, /node:|require\(|process\.|Buffer/);
+  });
+});
+
+describe('coverage completeness', () => {
+  // Node's built-in coverage only reports files that a test actually loads: a src/ file that no
+  // test imports is silently missing from the report, which inflates the percentage. Importing
+  // every module here keeps the report complete, including for files added later.
+  test('every src/ module except the server bootstrap is loaded by the test run', async () => {
+    const files = readdirSync(new URL('../src/', import.meta.url), { recursive: true })
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => f.endsWith('.js') && f !== 'server.js');
+    assert.ok(files.length >= 20, `expected to find the src/ modules, found ${files.length}`);
+    for (const file of files) {
+      const mod = await import(new URL(`../src/${file}`, import.meta.url));
+      assert.ok(Object.keys(mod).length > 0, `${file} exports something`);
+    }
   });
 });

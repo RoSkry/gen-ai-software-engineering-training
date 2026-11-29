@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createTestApp, importFixture, seed, ticketCount, validTicket } from './helpers.js';
 import { createMemoryStore } from '../src/store/memoryStore.js';
+import { logger } from '../src/utils/logger.js';
+import { systemClock } from '../src/utils/clock.js';
 
 const UNKNOWN_ID = '123e4567-e89b-42d3-a456-426614174000';
 const ids = (res) => res.body.map((t) => t.id);
@@ -54,6 +56,62 @@ describe('front-end (public/)', () => {
     const html = readPublic('index.html');
     assert.doesNotMatch(html, /\son\w+\s*=/i, 'index.html must not contain inline event handlers');
     assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/i, 'index.html must not contain inline scripts');
+  });
+});
+
+describe('XSS payloads are data', () => {
+  test('script and markup in every text field are stored and returned verbatim (escaping is the UI job)', async () => {
+    const payload = '<script>alert(1)</script><img src=x onerror=alert(1)>';
+    const res = await ctx.api.post('/tickets').send(validTicket({
+      subject: payload,
+      description: `Description ${payload}`,
+      customer_name: payload,
+      tags: [payload],
+      metadata: { browser: payload },
+    }));
+    assert.equal(res.status, 201);
+    assert.equal(res.body.subject, payload);
+    assert.equal(res.body.customer_name, payload);
+    assert.deepEqual(res.body.tags, [payload]);
+    assert.equal(res.body.metadata.browser, payload);
+
+    const read = await ctx.api.get(`/tickets/${res.body.id}`);
+    assert.deepEqual(read.body, res.body, 'read back unchanged: nothing was escaped, stripped or rewritten');
+    assert.match(read.headers['content-type'], /application\/json/, 'served as JSON, never as HTML');
+    assert.equal((await ctx.api.get('/tickets').query({ q: '<script>' })).body.length, 1, 'searchable as plain text');
+  });
+});
+
+describe('utilities', () => {
+  test('systemClock returns the current time as a Date', () => {
+    const before = Date.now();
+    const now = systemClock.now();
+    assert.ok(now instanceof Date);
+    assert.ok(now.getTime() >= before && now.getTime() <= Date.now());
+  });
+
+  test('logger writes one JSON line per call, and nothing at all when NODE_ENV=test', (t) => {
+    const lines = [];
+    t.mock.method(console, 'log', (line) => lines.push(line));
+    const previous = process.env.NODE_ENV;
+    t.after(() => {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    });
+
+    process.env.NODE_ENV = 'test';
+    logger.info('silenced');
+    logger.error('silenced too');
+    assert.equal(lines.length, 0);
+
+    process.env.NODE_ENV = 'production';
+    logger.info('hello', { ticket_id: 't-1' });
+    logger.error('boom', { code: 'X' });
+    assert.equal(lines.length, 2);
+    const [info, error] = lines.map((line) => JSON.parse(line));
+    assert.deepEqual([info.level, info.message, info.ticket_id], ['info', 'hello', 't-1']);
+    assert.deepEqual([error.level, error.message, error.code], ['error', 'boom', 'X']);
+    assert.match(info.time, /^\d{4}-\d{2}-\d{2}T/);
   });
 });
 
