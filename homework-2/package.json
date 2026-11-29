@@ -1,0 +1,23 @@
+{
+  "name": "homework-2-support-tickets",
+  "version": "0.1.0",
+  "description": "Intelligent Customer Support System: ticket import, auto-classification and web UI",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test \"tests/test_*.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-exclude=\"src/server.js\" --test-coverage-lines=85 --test-coverage-branches=85 --test-coverage-functions=85 \"tests/test_*.js\"",
+    "samples": "node scripts/generate-samples.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  }
+}
