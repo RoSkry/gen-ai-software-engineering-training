@@ -1,5 +1,6 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createTestApp, importFixture, seed, ticketCount, validTicket } from './helpers.js';
 import { createMemoryStore } from '../src/store/memoryStore.js';
 
@@ -8,6 +9,53 @@ const ids = (res) => res.body.map((t) => t.id);
 
 let ctx;
 beforeEach(() => { ctx = createTestApp(); });
+
+// ---- front-end (public/): static serving + the XSS gate ----
+const publicDir = new URL('../public/', import.meta.url);
+const publicFiles = readdirSync(publicDir, { recursive: true })
+  .filter((f) => statSync(new URL(f, publicDir)).isFile())
+  .map((f) => f.replaceAll('\\', '/'));
+const readPublic = (f) => readFileSync(new URL(f, publicDir), 'utf8');
+
+describe('front-end (public/)', () => {
+  test('GET / serves the single-page app and its assets and the shared validation module', async () => {
+    const page = await ctx.api.get('/');
+    assert.equal(page.status, 200);
+    assert.match(page.headers['content-type'], /text\/html/);
+    assert.match(page.text, /<script type="module" src="\/js\/app\.js">/);
+    for (const [url, type] of [['/styles.css', /text\/css/], ['/js/app.js', /javascript/], ['/shared/ticketSchema.js', /javascript/]]) {
+      const res = await ctx.api.get(url);
+      assert.equal(res.status, 200, url);
+      assert.match(res.headers['content-type'], type, url);
+    }
+  });
+
+  test('every module the UI imports is actually served (no broken import path)', async () => {
+    const urls = new Set();
+    for (const file of publicFiles.filter((f) => f.endsWith('.js'))) {
+      for (const [, spec] of readPublic(file).matchAll(/from\s+'([^']+)'/g)) {
+        urls.add(spec.startsWith('/') ? spec : new URL(spec, `http://x/${file}`).pathname);
+      }
+    }
+    assert.ok(urls.size >= 8, `expected the UI to import several modules, found ${urls.size}`);
+    for (const url of urls) {
+      const res = await ctx.api.get(url);
+      assert.equal(res.status, 200, `${url} must be served`);
+      assert.match(res.headers['content-type'], /javascript/, url);
+    }
+  });
+
+  test('XSS gate: public/ never uses HTML-string APIs, inline handlers or inline scripts', () => {
+    assert.ok(publicFiles.length >= 10, 'expected the UI files to be found');
+    const banned = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|srcdoc|javascript:/;
+    for (const file of publicFiles) {
+      assert.doesNotMatch(readPublic(file), banned, `${file} uses a banned HTML-string or code-eval API`);
+    }
+    const html = readPublic('index.html');
+    assert.doesNotMatch(html, /\son\w+\s*=/i, 'index.html must not contain inline event handlers');
+    assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)/i, 'index.html must not contain inline scripts');
+  });
+});
 
 describe('app basics', () => {
   test('GET /health is 200 and an unknown route is a JSON 404 in the error envelope', async () => {
