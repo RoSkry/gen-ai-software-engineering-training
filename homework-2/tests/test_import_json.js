@@ -83,3 +83,13 @@ describe('JSON import', () => {
     assert.equal(stored.created_at, '2026-03-01T10:00:00.000Z');
   });
 });
+
+describe('JSON import: per-record flags (code review)', () => {
+  test('a record cannot switch auto-classification on for itself: "auto_classify" is an unknown field', async () => {
+    const records = [validTicket({ auto_classify: true, description: 'I was charged twice for my subscription.' })];
+    const res = await importRaw(ctx, JSON.stringify(records), 'application/json');
+    assert.equal(res.status, 422);
+    assert.deepEqual(res.body.errors.map((e) => [e.field, e.message]), [['auto_classify', 'is not a known ticket field']]);
+    assert.equal(await ticketCount(ctx), 0);
+  });
+});

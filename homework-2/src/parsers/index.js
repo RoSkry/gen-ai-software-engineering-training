@@ -36,9 +36,20 @@ export function detectFormat({ format, filename, mimetype }) {
     'Cannot detect the file format: use a .csv, .json or .xml file, a matching Content-Type, or ?format=csv|json|xml');
 }
 
-/** Decode bytes and parse them with the parser for `format`. */
+// fatal: invalid UTF-8 throws instead of silently turning every non-ASCII
+// character of an Excel "ANSI" (Windows-1252) file into U+FFFD. A UTF-8 BOM is
+// removed by the decoder.
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+
+/** Decode bytes (UTF-8 only) and parse them with the parser for `format`. */
 export function parseFile(buffer, format) {
-  const text = buffer.toString('utf8').replace(/^﻿/, '');
+  let text;
+  try {
+    text = utf8.decode(buffer);
+  } catch {
+    throw new AppError(400, 'INVALID_ENCODING',
+      'The file is not valid UTF-8. Save it as UTF-8 (in Excel: "CSV UTF-8 (Comma delimited)") and upload it again.');
+  }
   if (text.trim() === '') {
     throw new AppError(400, 'EMPTY_FILE', 'The file is empty');
   }

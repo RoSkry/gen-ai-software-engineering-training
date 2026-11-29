@@ -261,3 +261,34 @@ describe('coverage completeness', () => {
     }
   });
 });
+
+describe('field length limits (code review)', () => {
+  test('every free-text field and the tag list are bounded; the limits themselves are accepted', () => {
+    const over = validateTicket({
+      ...validInput(),
+      customer_id: 'i'.repeat(101),
+      customer_name: 'n'.repeat(201),
+      assigned_to: 'a'.repeat(101),
+      tags: ['t'.repeat(101)],
+      metadata: { browser: 'b'.repeat(201) },
+    });
+    assert.deepEqual(fields(over), ['assigned_to', 'customer_id', 'customer_name', 'metadata.browser', 'tags[0]']);
+    assert.equal(messageFor(over, 'customer_id'), 'must be 1-100 characters');
+    assert.equal(messageFor(over, 'customer_name'), 'must be 1-200 characters');
+    assert.equal(messageFor(over, 'tags[0]'), 'must be at most 100 characters');
+
+    const tooMany = validateTicket({ ...validInput(), tags: Array.from({ length: 21 }, (_, i) => `t${i}`) });
+    assert.deepEqual(fields(tooMany), ['tags']);
+    assert.equal(messageFor(tooMany, 'tags'), 'must have at most 20 tags');
+
+    const atLimit = validateTicket({
+      ...validInput(),
+      customer_id: 'i'.repeat(100),
+      customer_name: 'n'.repeat(200),
+      assigned_to: 'a'.repeat(100),
+      tags: Array.from({ length: 20 }, () => 't'.repeat(100)),
+      metadata: { browser: 'b'.repeat(200) },
+    });
+    assert.equal(atLimit.valid, true, JSON.stringify(atLimit.errors));
+  });
+});

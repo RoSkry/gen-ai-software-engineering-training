@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Phone-width layout check: fails if any view of the UI overflows horizontally or if a word in
-// the import error table is broken across lines.
+// Phone-width layout and rendering check. Fails if any view of the UI overflows horizontally, if a
+// word in the import error table is broken across lines, or if the hostile fixture
+// (tests/fixtures/xss_ticket.json) turns into elements instead of literal text.
 //
 //   npm run check:layout                      # starts the app itself, seeds the sample files
 //   npm run check:layout -- --widths=375,390  # other widths (default 320,360,375,390,414)
@@ -65,6 +66,15 @@ function measure() {
     .map((cell) => cell.textContent.trim());
   return {
     brokenCells,
+    // XSS: the seeded hostile ticket must never turn into elements. The app has exactly one
+    // <script> (its module) and no images at all, so any <img>, extra <script> or on* attribute
+    // means ticket data was parsed as HTML.
+    injected: {
+      scripts: document.scripts.length - 1,
+      images: document.images.length,
+      handlers: [...document.querySelectorAll('*')].filter((el) => [...el.attributes].some((a) => a.name.startsWith('on'))).length,
+    },
+    detailTitle: document.querySelector('#detail-title')?.textContent ?? null,
     layoutWidth: window.innerWidth,
     docOverflow: de.scrollWidth - de.clientWidth,
     dialogOverflow: dialog ? dialog.scrollWidth - dialog.clientWidth : 0,
@@ -142,10 +152,12 @@ async function seed(baseUrl) {
 
 // ---------- the check ----------
 const results = [];
+let seededXss = false;
 let server;
 let browser;
 try {
   let baseUrl = args.url;
+  seededXss = !baseUrl; // the seed includes tests/fixtures/xss_ticket.json
   if (!baseUrl) {
     server = createApp({ logger: { info() {}, error() {} } }).listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -186,6 +198,11 @@ try {
       if (m.dialogOverflow > 0) problems.push(`dialog scrolls horizontally by ${m.dialogOverflow}px`);
       if (m.dialogOutside) problems.push('dialog extends outside the viewport');
       if (m.brokenCells.length) problems.push(`words broken across lines in the error table: ${m.brokenCells.join(', ')}`);
+      const { scripts, images, handlers } = m.injected;
+      if (scripts || images || handlers) problems.push(`ticket data became HTML: ${scripts} extra script(s), ${images} img(s), ${handlers} on* attribute(s)`);
+      if (view === 'detail' && seededXss && !m.detailTitle?.includes('<script>alert(1)</script>')) {
+        problems.push('the hostile subject is not shown as literal text in the detail view');
+      }
       if (problems.length && m.offenders.length) problems.push(`sticking out: ${m.offenders.join(', ')}`);
       results.push({ width, view, problems });
       console.log(`${problems.length ? 'FAIL' : 'PASS'}  ${String(width).padStart(3)}px  ${view.padEnd(6)} ${problems.join('; ')}`);

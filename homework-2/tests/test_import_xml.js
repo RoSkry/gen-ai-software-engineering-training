@@ -105,3 +105,24 @@ describe('XML import', () => {
     assert.equal(unknown.body.errors.filter((e) => e.index === 1).length, 5, '<ticket/> reports all 5 required fields');
   });
 });
+
+describe('XML import: hostile structure (code review)', () => {
+  const ticketXml = '<ticket><customer_id>C-1</customer_id><customer_email>a@example.com</customer_email>'
+    + '<customer_name>Ann</customer_name><subject>Hello</subject><description>Long enough description.</description></ticket>';
+
+  test('deeply nested elements are a 400, not a stack overflow (it used to be a 500)', async () => {
+    const deep = `<tickets><ticket><subject>${'<a>'.repeat(50000)}x${'</a>'.repeat(50000)}</subject></ticket></tickets>`;
+    const res = await importRaw(ctx, deep, 'application/xml');
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'MALFORMED_FILE');
+    assert.match(res.body.error.message, /nested too deeply/);
+    assert.equal(await ticketCount(ctx), 0);
+  });
+
+  test('nesting inside comments and CDATA is not counted, so such a file still imports', async () => {
+    const xml = `<tickets><!-- ${'<a>'.repeat(100)} -->${ticketXml}<![CDATA[${'<b>'.repeat(100)}]]></tickets>`;
+    const res = await importRaw(ctx, xml, 'application/xml');
+    assert.equal(res.status, 201);
+    assert.equal(res.body.successful, 1);
+  });
+});

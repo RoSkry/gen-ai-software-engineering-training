@@ -137,3 +137,35 @@ describe('CSV import', () => {
     }
   });
 });
+
+describe('CSV import: encoding and delimiter (code review)', () => {
+  const HEADER = 'customer_id,customer_email,customer_name,subject,description\n';
+
+  test('a non-UTF-8 file (Excel "ANSI") is a 400 instead of silently storing garbled text', async () => {
+    const latin1 = Buffer.from(`${HEADER}C-9,j@example.com,Jos\xe9 Mu\xf1oz,Caf\xe9 order,The description text\n`, 'latin1');
+    const res = await importRaw(ctx, latin1, 'text/csv');
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'INVALID_ENCODING');
+    assert.match(res.body.error.message, /UTF-8/);
+    assert.equal(await ticketCount(ctx), 0);
+  });
+
+  test('UTF-8 text with accents, with or without a BOM, imports unchanged', async () => {
+    const body = Buffer.from(`${HEADER}C-9,j@example.com,José Muñoz,Café order,The description text\n`, 'utf8');
+    const withBom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), body]);
+    for (const bytes of [body, withBom]) {
+      const res = await importRaw(ctx, bytes, 'text/csv');
+      assert.equal(res.status, 201);
+      const stored = (await ctx.api.get(`/tickets/${res.body.created_ids[0]}`)).body;
+      assert.equal(stored.customer_name, 'José Muñoz');
+      assert.equal(stored.subject, 'Café order');
+    }
+  });
+
+  test('a semicolon-separated file (European Excel) gets a message that names the delimiter', async () => {
+    const res = await importRaw(ctx, HEADER.replaceAll(',', ';') + 'C;a@example.com;A;S;Long enough text\n', 'text/csv');
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'MALFORMED_FILE');
+    assert.match(res.body.error.message, /separated by commas/);
+  });
+});

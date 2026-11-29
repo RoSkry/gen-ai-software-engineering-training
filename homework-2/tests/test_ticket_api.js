@@ -1,7 +1,9 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import request from 'supertest';
 import { createTestApp, importFixture, seed, ticketCount, validTicket } from './helpers.js';
+import { createApp } from '../src/app.js';
 import { createMemoryStore } from '../src/store/memoryStore.js';
 import { logger } from '../src/utils/logger.js';
 import { systemClock } from '../src/utils/clock.js';
@@ -462,5 +464,84 @@ describe('memory store', () => {
     store.clear();
     assert.equal(store.count(), 0);
     assert.deepEqual(store.list(), []);
+  });
+});
+
+describe('HTTP edge cases (code review)', () => {
+  test('client errors raised by Express keep their 4xx status in the error envelope (they used to be 500)', async () => {
+    const badEscape = await ctx.api.get('/tickets/%E0%A4%A');
+    assert.equal(badEscape.status, 400);
+    assert.equal(badEscape.body.error.code, 'BAD_REQUEST');
+
+    const charset = await ctx.api.post('/tickets')
+      .set('Content-Type', 'application/json; charset=latin-9').send(JSON.stringify(validTicket()));
+    assert.equal(charset.status, 415);
+    assert.equal(charset.body.error.code, 'UNSUPPORTED_MEDIA_TYPE');
+
+    assert.equal(ctx.logs.filter((l) => l.level === 'error').length, 0, 'nothing was treated as an unhandled error');
+  });
+
+  test('a non-empty body that is not JSON is 415 on the JSON endpoints; a bodiless POST is fine', async () => {
+    const text = await ctx.api.post('/tickets').set('Content-Type', 'text/plain').send(JSON.stringify(validTicket()));
+    assert.equal(text.status, 415);
+    assert.equal(text.body.error.code, 'UNSUPPORTED_MEDIA_TYPE');
+    assert.equal((await ctx.api.post('/tickets').type('form').send({ subject: 'x' })).status, 415);
+
+    const ticket = await seed(ctx);
+    assert.equal((await ctx.api.put(`/tickets/${ticket.id}`).set('Content-Type', 'text/csv').send('a,b')).status, 415);
+    assert.equal((await ctx.api.post(`/tickets/${ticket.id}/auto-classify`)).status, 200, 'no body, no content type: fine');
+    assert.equal(await ticketCount(ctx), 1);
+  });
+
+  test('security headers: CSP without inline script, nosniff and no framing, on the UI and the API', async () => {
+    for (const url of ['/', '/tickets', '/tickets/not-a-uuid']) {
+      const res = await ctx.api.get(url);
+      const csp = res.headers['content-security-policy'];
+      assert.match(csp, /script-src 'self'(;|$)/, `${url}: no 'unsafe-inline' scripts`);
+      assert.match(csp, /object-src 'none'/);
+      assert.match(csp, /frame-ancestors 'none'/);
+      assert.equal(res.headers['x-content-type-options'], 'nosniff');
+      assert.equal(res.headers['x-frame-options'], 'DENY');
+    }
+  });
+
+  test('CORS is off by default and opt-in for exactly one origin (CORS_ORIGIN)', async () => {
+    const plain = await ctx.api.get('/tickets').set('Origin', 'http://ui.example');
+    assert.equal(plain.headers['access-control-allow-origin'], undefined);
+
+    const app = createApp({ store: createMemoryStore(), logger: { info() {}, error() {} }, corsOrigin: 'http://ui.example' });
+    const allowed = await request(app).get('/tickets').set('Origin', 'http://ui.example');
+    assert.equal(allowed.headers['access-control-allow-origin'], 'http://ui.example');
+    assert.match(allowed.headers['access-control-expose-headers'], /X-Total-Count/);
+    assert.match(allowed.headers.vary, /Origin/);
+
+    const preflight = await request(app).options('/tickets').set('Origin', 'http://ui.example').set('Access-Control-Request-Method', 'POST');
+    assert.equal(preflight.status, 204);
+    assert.match(preflight.headers['access-control-allow-methods'], /POST/);
+    assert.match(preflight.headers['access-control-allow-headers'], /Content-Type/);
+
+    const other = await request(app).get('/tickets').set('Origin', 'http://evil.example');
+    assert.equal(other.headers['access-control-allow-origin'], undefined);
+  });
+
+  test('the import path is matched case-insensitively like the router, so a raw JSON body still reaches it', async () => {
+    const res = await ctx.api.post('/TICKETS/IMPORT').set('Content-Type', 'application/json').send(JSON.stringify([validTicket()]));
+    assert.equal(res.status, 201);
+    assert.equal(res.body.successful, 1);
+  });
+
+  test('any other multipart limit (more than 5 form fields) is a 400 MALFORMED_MULTIPART, not a 500', async () => {
+    let req = ctx.api.post('/tickets/import');
+    for (let i = 0; i < 6; i += 1) req = req.field(`f${i}`, 'x');
+    const res = await req.attach('file', Buffer.from('a,b\n'), 'x.csv');
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'MALFORMED_MULTIPART');
+    assert.equal(await ticketCount(ctx), 0);
+  });
+
+  test('a repeated text filter is a 400, not silently one of the values', async () => {
+    const res = await ctx.api.get('/tickets?q=login&q=refund');
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body.error.details, [{ field: 'q', message: 'must be a single value' }]);
   });
 });

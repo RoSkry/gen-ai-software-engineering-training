@@ -7,10 +7,17 @@ export const STATUSES = ['new', 'in_progress', 'waiting_customer', 'resolved', '
 export const SOURCES = ['web_form', 'email', 'api', 'chat', 'phone'];
 export const DEVICE_TYPES = ['desktop', 'mobile', 'tablet'];
 
+// Every free-text field is bounded, so one record cannot store megabytes (all trimmed lengths).
 export const LIMITS = Object.freeze({
   subject: Object.freeze({ min: 1, max: 200 }),
   description: Object.freeze({ min: 10, max: 2000 }),
   email: Object.freeze({ max: 254 }),
+  customer_id: Object.freeze({ min: 1, max: 100 }),
+  customer_name: Object.freeze({ min: 1, max: 200 }),
+  assigned_to: Object.freeze({ min: 1, max: 100 }),
+  browser: Object.freeze({ min: 1, max: 200 }),
+  tag: Object.freeze({ min: 1, max: 100 }),
+  tags: Object.freeze({ maxItems: 20 }),
 });
 
 // Fields owned by the server. Client-supplied values are silently dropped (never trusted),
@@ -56,10 +63,16 @@ function checkTags(value, errors) {
     errors.push({ field: 'tags', message: 'must be an array of strings' });
     return undefined;
   }
+  if (value.length > LIMITS.tags.maxItems) {
+    errors.push({ field: 'tags', message: `must have at most ${LIMITS.tags.maxItems} tags` });
+    return undefined;
+  }
   const tags = [];
   value.forEach((tag, i) => {
     if (typeof tag !== 'string' || tag.trim() === '') {
       errors.push({ field: `tags[${i}]`, message: 'must be a non-empty string' });
+    } else if (tag.trim().length > LIMITS.tag.max) {
+      errors.push({ field: `tags[${i}]`, message: `must be at most ${LIMITS.tag.max} characters` });
     } else {
       tags.push(tag.trim());
     }
@@ -83,7 +96,7 @@ function checkMetadata(value, errors) {
     if (v !== undefined) out.source = v;
   }
   if (value.browser !== undefined) {
-    const v = checkString(value.browser, 'metadata.browser', errors, { min: 1 });
+    const v = checkString(value.browser, 'metadata.browser', errors, LIMITS.browser);
     if (v !== undefined) out.browser = v;
   }
   if (value.device_type !== undefined) {
@@ -128,8 +141,8 @@ export function validateTicket(input, { partial = false } = {}) {
     }
   }
 
-  if (provided.customer_id) set('customer_id', checkString(input.customer_id, 'customer_id', errors));
-  if (provided.customer_name) set('customer_name', checkString(input.customer_name, 'customer_name', errors));
+  if (provided.customer_id) set('customer_id', checkString(input.customer_id, 'customer_id', errors, LIMITS.customer_id));
+  if (provided.customer_name) set('customer_name', checkString(input.customer_name, 'customer_name', errors, LIMITS.customer_name));
   if (provided.subject) set('subject', checkString(input.subject, 'subject', errors, LIMITS.subject));
   if (provided.description) set('description', checkString(input.description, 'description', errors, LIMITS.description));
 
@@ -152,7 +165,7 @@ export function validateTicket(input, { partial = false } = {}) {
     if (input.assigned_to === null) {
       value.assigned_to = null; // nullable
     } else {
-      set('assigned_to', checkString(input.assigned_to, 'assigned_to', errors));
+      set('assigned_to', checkString(input.assigned_to, 'assigned_to', errors, LIMITS.assigned_to));
     }
   }
 

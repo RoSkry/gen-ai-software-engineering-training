@@ -275,3 +275,17 @@ describe('auto_classify flag on create and import', () => {
       'without the flag nothing is auto-classified');
   });
 });
+
+describe('classifier: reproduction signals need a defect (code review)', () => {
+  test('"expected ... actual" or numbered steps alone do not turn another topic into a bug report', () => {
+    assert.equal(c('I expected a bill of $10, but the actual charge was $20.').category, 'billing_question');
+    assert.equal(c('Expected my refund last week, actually nothing arrived yet.').category, 'billing_question');
+    assert.equal(c('1. I log in 2. the password is rejected').category, 'account_access');
+  });
+
+  test('they still make a bug report with a technical keyword, an explicit "to reproduce", or no other topic', () => {
+    assert.equal(c('The export crashes. Expected a PDF, actual result is a blank page.').category, 'bug_report');
+    assert.equal(c('To reproduce, add three items priced 0.10 to the cart. Expected total 0.30, actual total 0.31.').category, 'bug_report');
+    assert.equal(c('Expected the page to load, actually it is blank.').category, 'bug_report');
+  });
+});

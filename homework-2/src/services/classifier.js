@@ -10,6 +10,8 @@
 // bug_report vs technical_issue: a bug report is a defect WITH reproduction steps. When
 // reproduction signals are present, the technical keywords count for bug_report instead of
 // technical_issue (so bug_report wins); without them they count for technical_issue.
+// The weak signals ("expected ... actual", numbered steps) alone do not override another topic:
+// they need a technical keyword, or no other category matched. An explicit "to reproduce" does.
 //
 // Priority: first tier with a keyword hit, checked urgent -> high -> low; otherwise medium.
 
@@ -108,7 +110,13 @@ export function classify({ subject = '', description = '' }) {
   const repro = reproSignals(text);
   scores.bug_report = 0;
   hitsByCategory.bug_report = [];
-  if (repro.length > 0) {
+  // "expected ... actual" and a numbered list also occur in ordinary prose ("I expected a bill of
+  // $10, the actual charge was $20" is a billing question). On their own they only make a bug
+  // report when a technical keyword is present or no other topic matched; an explicit phrase
+  // ("steps to reproduce", "to reproduce", "repro") always does.
+  const explicit = repro.some((h) => REPRO_KEYWORDS.includes(h.keyword));
+  const otherTopic = ['account_access', 'billing_question', 'feature_request'].some((c) => scores[c] > 0);
+  if (repro.length > 0 && (explicit || scores.technical_issue > 0 || !otherTopic)) {
     scores.bug_report = repro.reduce((sum, h) => sum + h.weight, 0) + scores.technical_issue;
     hitsByCategory.bug_report = [...repro.map((h) => h.keyword), ...hitsByCategory.technical_issue];
     scores.technical_issue = 0;

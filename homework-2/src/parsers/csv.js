@@ -21,6 +21,11 @@ function checkHeader(columns) {
     ...[...new Set(duplicated)].map((c) => ({ field: c, message: 'duplicated column' })),
   ];
   if (details.length > 0) {
+    // European Excel saves "CSV" with ';' between columns: say so instead of listing one huge column.
+    if (columns.length === 1 && /[;\t]/.test(columns[0])) {
+      throw malformedFile('CSV header is invalid (line 1): columns must be separated by commas, '
+        + 'but this file uses semicolons or tabs', details);
+    }
     throw malformedFile(`CSV header is invalid (line 1)`, details);
   }
 }

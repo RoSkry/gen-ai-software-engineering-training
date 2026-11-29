@@ -7,6 +7,28 @@ import { AppError } from '../utils/errors.js';
 // fast-xml-parser's validator ACCEPTS a DOCTYPE, so this check must run first.
 const DTD_RE = /<!DOCTYPE|<!ENTITY/i;
 
+// ROBUSTNESS: the validator and parser recurse once per nesting level, so a few hundred KB of
+// <a><a><a>... overflows the stack (it used to be a 500). A ticket file needs 4 levels
+// (tickets > ticket > tags > tag); anything deeper than MAX_DEPTH is rejected before parsing.
+const MAX_DEPTH = 32;
+
+/** Deepest element nesting, counted with a linear scan (comments, CDATA and PIs ignored). */
+function nestingDepth(text) {
+  const stripped = text.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g, '');
+  let depth = 0;
+  let max = 0;
+  for (const [, closing, selfClosing] of stripped.matchAll(/<(\/?)[^\s/>!?][^>]*?(\/?)>/g)) {
+    if (closing) {
+      depth -= 1;
+    } else if (!selfClosing) {
+      depth += 1;
+      if (depth > max) max = depth;
+      if (max > MAX_DEPTH) return max;
+    }
+  }
+  return max;
+}
+
 const parser = new XMLParser({
   ignoreAttributes: true,
   ignoreDeclaration: true,
@@ -48,12 +70,23 @@ export function parseXml(text) {
   if (DTD_RE.test(text)) {
     throw new AppError(400, 'XML_DTD_FORBIDDEN', 'XML must not contain a DOCTYPE or ENTITY declaration');
   }
-  const result = XMLValidator.validate(text);
+  if (nestingDepth(text) > MAX_DEPTH) {
+    throw malformedFile(`XML is nested too deeply (more than ${MAX_DEPTH} levels)`);
+  }
+  let result;
+  let doc;
+  try {
+    result = XMLValidator.validate(text);
+    if (result === true) doc = parser.parse(text);
+  } catch (err) {
+    // belt and braces: any recursion limit the depth scan did not foresee is still a 400
+    if (err instanceof RangeError) throw malformedFile('XML is nested too deeply');
+    throw err;
+  }
   if (result !== true) {
     const { msg, line, col } = result.err;
     throw malformedFile(`XML is malformed (line ${line}, column ${col}): ${msg}`, [{ field: 'file', line, message: msg }]);
   }
-  const doc = parser.parse(text);
   if (!('tickets' in doc)) {
     throw malformedFile('XML root element must be <tickets>');
   }

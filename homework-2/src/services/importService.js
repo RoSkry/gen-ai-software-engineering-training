@@ -25,7 +25,7 @@ export function createImportService({ ticketService, logger, maxRecords }) {
       const errors = [];
       records.forEach(({ data, line }, index) => {
         try {
-          createdIds.push(ticketService.create(data, { autoClassify }).id);
+          createdIds.push(ticketService.create(data, { autoClassify, acceptBodyFlag: false }).id);
         } catch (err) {
           if (err.name !== 'AppError' || err.status !== 400) throw err;
           for (const detail of err.details ?? [{ field: 'record', message: err.message }]) {

@@ -107,10 +107,12 @@ export function createTicketService({ store, clock, logger }) {
      * `auto_classify` boolean in the body. Category/priority supplied explicitly always win over
      * auto-classification and are recorded as a manual override.
      */
-    create(input, { autoClassify = false } = {}) {
+    create(input, { autoClassify = false, acceptBodyFlag = true } = {}) {
       let fields = input;
       let flag = autoClassify;
-      if (isPlainObject(input) && 'auto_classify' in input) {
+      // Imports pass acceptBodyFlag:false: a record in a file must not switch classification on for
+      // itself, so "auto_classify" there is reported as an unknown field, the same in every format.
+      if (acceptBodyFlag && isPlainObject(input) && 'auto_classify' in input) {
         const { auto_classify: bodyFlag, ...rest } = input;
         fields = rest;
         if (typeof bodyFlag === 'boolean') {
