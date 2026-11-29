@@ -28,6 +28,8 @@ scripts/generate-samples.js, demo/, docs/
 - `npm test` runs `node --test "tests/test_*.js"`.
 - `npm run test:coverage` uses built-in coverage on `src/**` (excluding `src/server.js`) with lines/branches/functions ≥ 85%.
 - `npm run samples` regenerates the fixtures (seeded, deterministic).
+- `npm run check:layout` fails on horizontal overflow at 320/360/375/390/414px (list, detail, form, import views). It needs Edge or Chrome, has no npm dependencies and is not part of `npm test`. `-- --shots=dir` saves phone-width screenshots.
+- Phone-width screenshots: use emulation (`check:layout --shots`, or a Playwright/CDP viewport), NOT `msedge --headless --window-size=390,844`. Headless Edge will not go below ~504px wide, so it lays the page out at 504px and crops the picture to 390px: it looks like overflow but is not. A layout check must also assert `window.innerWidth` equals the requested width.
 
 ## Ticket model
 - Required: `customer_id`, `customer_email` (valid email, ≤254), `customer_name`, `subject` (1–200, trimmed), `description` (10–2000, trimmed).
