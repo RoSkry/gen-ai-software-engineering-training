@@ -229,32 +229,66 @@ More detail, and the order in which these would be addressed, is in [docs/ARCHIT
 
 ## AI Decisions Log
 
-<!-- Record the significant decisions made with AI help: what was decided, what the AI proposed, what you accepted, changed or rejected, and why. -->
+Where the AI's output was accepted, changed or caught as wrong, and who caught it. Screenshots are in [docs/screenshots/](docs/screenshots/).
 
-| # | Date | Decision | AI proposal | Outcome (accepted / changed / rejected) | Reason |
-|---|------|----------|-------------|------------------------------------------|--------|
-|   |      |          |             |                                          |        |
+| # | Phase | What happened | Outcome | Why it matters |
+|---|---|---|---|---|
+| 1 | Plan (Plan mode) | The first plan missed front-end XSS, the memory plugin's real constraints on this machine, and a test proving route order | 🔄 **I changed the plan** before approving it (`ai-02-*`) | Ticket text comes from customers and imported files; rules decided up front were followed in every phase |
+| 2 | Memory setup | claude-mem's hooks are skipped by the default plugin security policy and its worker could not find Bun on Windows | 🔧 **Fixed the setup, did not bypass the policy**: Bun + `BUN_PATH`, manual worker start, explicit `save_memory` | Memory still works across sessions, and the security control stays on |
+| 3 | P1–P3 | The AI ran **mutation checks** (deliberately breaking the code) after each phase; in P3, 3 of 13 mutants survived and each pointed at a weak test | ✅ Weak tests fixed | Coverage alone would have hidden them |
+| 4 | P3 import | The plan said `processEntities:false` for XML; the AI showed it would corrupt `&lt;b&gt;` and that the library's own validator **accepts** a DOCTYPE | 🔄 **AI changed the plan with evidence**; the up-front DOCTYPE/ENTITY rejection became the real XXE defence | Decisions are tested, not assumed |
+| 5 | P4 classifier | Measuring the classifier showed the keyword `account` matched "accounting" | 🐛 Keyword removed | Found by measurement, not by reading the rules |
+| 6 | P4 classifier | The AI called its own 97/97 accuracy check **"partly circular"**: it wrote both the samples and the rules | 📝 Recorded as a limitation | Honest about what a test proves |
+| 7 | New session | A fresh chat restored the project from memory only, then compared it with `PLAN.md` and `git log` and found the progress entry outdated | ✅ Memory updated (`memory-04-*`, `memory-05-*`) | Memory is checked, not trusted blindly |
+| 8 | P5 front-end | **I reported a mobile overflow bug** from a headless-Edge screenshot. The AI reproduced it, proved headless Edge can't go below ~504 px, refused to change working CSS or write a misleading `fix:` commit, and added a layout check that also asserts the real viewport width | 🙅 **AI rejected my bug report with evidence** (`ai-09-*`) | The best example of verifying instead of obeying |
+| 9 | P5 front-end | A real bug from the same review: import-table headers broke mid-word at 390 px (`overflow-wrap: anywhere` inherited from `body`) | 🐛 Fixed, and `check:layout` now fails on broken words | — |
+| 10 | P6–P7 tests | 1,000 creates took 8.7 s; the AI found Node's `fetch` added ~4 ms per request, not the server | ✅ Benchmarks use a keep-alive `node:http` client | Benchmarks measure the server, not the client |
+| 11 | Code review (Opus) | 13 real problems, most confirmed by a probe: deep XML nesting → 500, non-UTF-8 CSV stored as `Jos� Mu�oz`, no length limits, no CSP, `CORS_ORIGIN` planned but missing | ✅ Fixed; **11 of 16 new tests fail on the old code** (`ai-12-*`) | Proves each regression test checks its fix |
+| 12 | Docs (Haiku, Sonnet) | While writing docs from real runs the AI found two classifier quirks (priority-only override records `other`; "cannot access" sets priority but no category) and corrected my wording of the second | 📝 Documented in *Known limitations* | Docs written from real output, not from memory |
+| 13 | Commit | **My `sed` edit corrupted all 156 lines of `PLAN.md`** (`\|` is alternation in sed). The AI refused to commit it | 🙅 **AI stopped my mistake** (`ai-18-*`); I restored the file from HEAD and redid the one-line change | A human error caught by the agent |
 
 ## Context-Model-Prompt Log
 
-<!-- For each phase or document: the context given to the AI, the model used, and the prompt. -->
+Model choice followed `docs/PLAN.md` §6: **Opus** for cross-cutting reasoning and security-sensitive work, **Sonnet** for well-specified implementation, **Haiku** for mechanical, high-volume writing that can be checked against real output.
 
-| Phase / document | Context provided | Model | Prompt (summary or link) | Result |
-|------------------|------------------|-------|--------------------------|--------|
-|                  |                  |       |                          |        |
+| Phase / document | Context provided | Model | Prompt (summary) | Result |
+|---|---|---|---|---|
+| Plan | `TASKS.md` | Opus 5.5 (Plan mode) | Tech Lead plan: deliverables, ambiguities with decisions, architecture, pitfalls, phases with acceptance criteria, model per phase | `docs/PLAN.md`, `CLAUDE.md`; 3 corrections from me |
+| P0 Scaffold | `PLAN.md`, `CLAUDE.md` | Sonnet 5.5 | Implement P0, run acceptance checks, stop | App factory, health route, error envelope |
+| P1 Validation | + memory | Sonnet 5.5 | Validate every field, collect all errors, ≥9 tests | 22 tests, mutation-checked |
+| P2 CRUD | + memory | Sonnet 5.5 | CRUD, filters, `resolved_at`, PUT merge, ≥11 tests | 21 API tests |
+| P3 Import | + memory | Opus 5.5 | CSV/JSON/XML, 201/207/422/400/413, safe XML, fixtures 50/20/30 | XXE defence revised with evidence |
+| P4 Classification | + memory | Opus 5.5 | Classifier, confidence formula with a worked example, override, history | 17 tests, 21/21 mutants caught |
+| Memory recall | **memory only** (no `TASKS.md`/`PLAN.md`) | Opus 5.5 | New session: restore the project from claude-mem, then compare with the plan | Recall + outdated entries found |
+| P5 Front-end | memory + `PLAN.md` | Sonnet 5.5 | Plain HTML/CSS/JS UI, `textContent` only, XSS fixture, 375 px | UI + `check:layout` |
+| P6–P7 Tests | memory + `PLAN.md` | Sonnet 5.5 | Bring tests to the required counts, integration + performance with budgets | 109 tests, 99.6 % lines |
+| Code review | code + `PLAN.md` + `CLAUDE.md` | Opus 5.5 | Strict senior review, severity table, fix real problems only | 13 fixes, 125 tests |
+| `docs/ARCHITECTURE.md` | code, `PLAN.md`, review findings | Opus 5.5 | Architecture + sequence diagrams, trade-offs, security, performance | 3 Mermaid diagrams |
+| `docs/API_REFERENCE.md` | running server, tests | Haiku 5.5 | Every endpoint with examples from a real run and cURL | 9 endpoints verified live |
+| `docs/TESTING_GUIDE.md` | tests, fixtures, benchmarks | Sonnet 5.5 | Test pyramid, how to run, fixtures, manual UI checklist, benchmark table | Measured numbers |
+| `README.md` | code, docs | Sonnet 5.5 | Developer README, Memory plugin, Documentation table, Known limitations | This file |
+| `docs/memory-setup.md` | memory, setup history | Haiku 5.5 | Reproducible memory setup and a sanitized export | Setup guide + export |
 
 ## Lessons Learned
 
-<!-- What worked, what did not, and what you would do differently next time. -->
-
 **What worked**
 
--
+- **Context-Model-Prompt as a habit.** A small prompt per phase, a stable context (`PLAN.md`, `CLAUDE.md`, memory) and a deliberate model choice gave consistent results across eight phases and several sessions.
+- **Correcting the plan, not the code.** Three corrections before approval (XSS, memory constraints, route-order test) were followed everywhere afterwards without repeating them.
+- **"Run the acceptance checks, show me the results, then stop."** Every phase ended with evidence and a commit, so each step was small enough to review.
+- **Mutation checks.** Deliberately breaking the code proved that tests catch real bugs; coverage alone would have hidden several weak tests.
+- **Persistent memory.** 29 entries saved during the work let a fresh session continue from P5 without re-pasting context. Some lessons (CRLF line counts, coverage only counting loaded files, `fetch` overhead) exist only in memory, not in the plan.
+- **Matching the model to the task.** Opus earned its cost on the plan, XML security and the code review; Haiku was enough for the API reference because every example was verified against a running server.
 
 **What did not work**
 
--
+- **The memory plugin needed real setup work.** Its hooks are blocked by the default plugin security policy, the worker could not find Bun on Windows, semantic search needs `uvx`, and entries cannot be edited or deleted from chat — only superseded. One entry landed under the wrong project because the project name was omitted.
+- **My own checks were wrong twice.** A headless-Edge screenshot produced a fake mobile overflow bug, and a `sed` command corrupted `PLAN.md`. Both times the agent caught it — but only because it verified before acting.
+- **Green tests are not the whole picture.** A keyword classifier evaluated on samples written by the same AI proves the wiring, not real-world accuracy.
 
 **What I would do differently**
 
--
+- Start the memory worker and save the first entries before planning, and always pass the project name explicitly.
+- Use the project's own tooling (`check:layout --shots`) for screenshots from the start instead of ad-hoc browser commands.
+- Ask for the code review earlier, after P3 rather than after P7: the import bugs it found (deep XML nesting, non-UTF-8 files) would have been cheaper to fix then.
+- Never edit files with regex tools when a literal replacement is enough.
