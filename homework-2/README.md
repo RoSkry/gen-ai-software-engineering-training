@@ -77,7 +77,22 @@ PORT=4000 npm start   # another port (on PowerShell: $env:PORT=4000; npm start)
 
 Open **http://localhost:3000** for the UI. The API is on the same origin, so no CORS setup is needed. `GET /health` returns `{"status":"ok"}`.
 
-**Try it with the sample data:**
+**One-command demo.** Installs dependencies on the first run, starts the app and imports the three sample files, so the UI opens with 100 tickets:
+
+```bash
+bash demo/run.sh     # macOS, Linux, Git Bash (PORT=4000 bash demo/run.sh for another port)
+demo\run.bat         # Windows cmd or PowerShell (set PORT=4000 first for another port)
+```
+
+The app runs in that terminal and prints its JSON log lines (one per import and classification decision; set `NODE_ENV=test` to silence them). Press Ctrl+C to stop it. With the app running, walk through every endpoint:
+
+```bash
+bash demo/demo.sh    # curl walkthrough: prints each HTTP status, then a request / expected / actual table
+```
+
+`demo/requests.http` is the same walkthrough for the VS Code REST Client extension: send the requests from top to bottom, and each one states the status it should return. Both use the sample, invalid and hostile files in `tests/fixtures/`. Each run of `demo.sh` imports the samples again, so restart the app to get back to a clean state.
+
+**Or try it by hand in the UI:**
 
 1. Open the UI and press **Import**.
 2. Import `tests/fixtures/sample_tickets.csv` (50 tickets), then `sample_tickets.json` (20) and `sample_tickets.xml` (30). The list now holds 100 tickets.
@@ -148,7 +163,10 @@ homework-2/
 ├── scripts/
 │   ├── generate-samples.js         seeded fixture generator
 │   └── check-layout.mjs            browser layout and XSS check
-├── demo/                           placeholder for demo material
+├── demo/
+│   ├── run.sh, run.bat             install on first run, start the app, import the 3 sample files
+│   ├── demo.sh                     curl walkthrough of every endpoint, prints each HTTP status
+│   └── requests.http               the same walkthrough for the VS Code REST Client
 └── docs/                           documentation and screenshots (see below)
 ```
 
