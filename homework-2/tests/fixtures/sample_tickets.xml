@@ -1,0 +1,569 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tickets>
+  <ticket>
+    <customer_id>CUST-3000</customer_id>
+    <customer_email>jonas.haddad0@example.com</customer_email>
+    <customer_name>Jonas Haddad</customer_name>
+    <subject>Cannot log in after password reset</subject>
+    <description>The 2FA code from my authenticator app is rejected every time, so I cannot sign in. This looks like a security problem.</description>
+    <category>account_access</category>
+    <priority>urgent</priority>
+    <status>new</status>
+    <tags>
+      <tag>2fa</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Samsung Internet 26</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3001</customer_id>
+    <customer_email>hiro.wang1@example.com</customer_email>
+    <customer_name>Hiro Wang</customer_name>
+    <subject>Error 500 on the dashboard</subject>
+    <description>Data sync fails with a timeout error, so the mobile app shows stale data. This is important for our team this week.</description>
+    <category>technical_issue</category>
+    <priority>high</priority>
+    <status>in_progress</status>
+    <assigned_to>agent-2</assigned_to>
+    <tags>
+      <tag>crash</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Edge 131</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3002</customer_id>
+    <customer_email>jonas.novak2@example.com</customer_email>
+    <customer_name>Jonas Novak</customer_name>
+    <subject>Charged twice this month</subject>
+    <description>My payment was declined although the card is valid; please check the billing settings.</description>
+    <category>billing_question</category>
+    <priority>medium</priority>
+    <status>waiting_customer</status>
+    <assigned_to>agent-3</assigned_to>
+    <tags>
+      <tag>payment</tag>
+      <tag>refund</tag>
+    </tags>
+    <metadata>
+      <source>api</source>
+      <browser>Chrome 131</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3003</customer_id>
+    <customer_email>chen.berg3@example.com</customer_email>
+    <customer_name>Chen Berg</customer_name>
+    <subject>Add dark mode</subject>
+    <description>It would be great to have a dark mode option for the web app. Purely cosmetic, no rush.</description>
+    <status>resolved</status>
+    <tags>
+      <tag>idea</tag>
+    </tags>
+    <metadata>
+      <source>chat</source>
+      <browser>Firefox 133</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3004</customer_id>
+    <customer_email>hiro.novak4@example.com</customer_email>
+    <customer_name>Hiro Novak</customer_name>
+    <subject>Totals are rounded incorrectly</subject>
+    <description>To reproduce, add three items priced 0.10 to the cart. Expected total 0.30, actual total 0.31. This is critical: production down for our whole team.</description>
+    <category>bug_report</category>
+    <priority>urgent</priority>
+    <status>closed</status>
+    <assigned_to>agent-5</assigned_to>
+    <tags>
+      <tag>bug</tag>
+    </tags>
+    <metadata>
+      <source>phone</source>
+      <browser>Firefox 133</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3005</customer_id>
+    <customer_email>elif.moreau5@example.com</customer_email>
+    <customer_name>Elif Moreau</customer_name>
+    <subject>Question about your office hours</subject>
+    <description>Just wanted to say the onboarding call last week was very helpful. This is important for our team this week.</description>
+    <category>other</category>
+    <priority>high</priority>
+    <status>new</status>
+    <assigned_to>agent-1</assigned_to>
+    <tags>
+      <tag>general</tag>
+      <tag>question</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Edge 131</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3006</customer_id>
+    <customer_email>kofi.moreau6@example.com</customer_email>
+    <customer_name>Kofi Moreau</customer_name>
+    <subject>Password reset email never arrives</subject>
+    <description>I reset my password this morning but the login page still says the password is wrong. Purely cosmetic, no rush.</description>
+    <category>account_access</category>
+    <priority>low</priority>
+    <status>in_progress</status>
+    <tags>
+      <tag>password</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Chrome 131</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3007</customer_id>
+    <customer_email>bruno.novak7@example.com</customer_email>
+    <customer_name>Bruno Novak</customer_name>
+    <subject>Sync keeps failing</subject>
+    <description>The dashboard shows &quot;Error 500&quot; after the latest update and nothing loads. We can&apos;t access anything right now.</description>
+    <status>waiting_customer</status>
+    <assigned_to>agent-3</assigned_to>
+    <tags>
+      <tag>upload</tag>
+      <tag>sync</tag>
+    </tags>
+    <metadata>
+      <source>api</source>
+      <browser>Samsung Internet 26</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3008</customer_id>
+    <customer_email>elif.moreau8@example.com</customer_email>
+    <customer_name>Elif Moreau</customer_name>
+    <subject>Payment method declined</subject>
+    <description>I cancelled my plan last week, when will I get the refund? This is blocking our release, please help asap.</description>
+    <category>billing_question</category>
+    <priority>high</priority>
+    <status>resolved</status>
+    <assigned_to>agent-4</assigned_to>
+    <tags>
+      <tag>invoice</tag>
+    </tags>
+    <metadata>
+      <source>chat</source>
+      <browser>Safari 18.1</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3009</customer_id>
+    <customer_email>olek.haddad9@example.com</customer_email>
+    <customer_name>Olek Haddad</customer_name>
+    <subject>Support for SSO login</subject>
+    <description>Feature request: please add an option to export tickets to Excel.</description>
+    <category>feature_request</category>
+    <priority>medium</priority>
+    <status>closed</status>
+    <tags>
+      <tag>ui</tag>
+    </tags>
+    <metadata>
+      <source>phone</source>
+      <browser>Firefox 133</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3010</customer_id>
+    <customer_email>hiro.mensah10@example.com</customer_email>
+    <customer_name>Hiro Mensah</customer_name>
+    <subject>Avatar upload rotates the photo</subject>
+    <description>Steps to reproduce:
+1. Upload a portrait photo as avatar
+2. Reload the page
+Expected: upright photo. Actual: it is rotated 90 degrees. Purely cosmetic, no rush.</description>
+    <category>bug_report</category>
+    <priority>low</priority>
+    <status>new</status>
+    <assigned_to>agent-1</assigned_to>
+    <tags>
+      <tag>regression</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Firefox 133</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3011</customer_id>
+    <customer_email>bruno.moreau11@example.com</customer_email>
+    <customer_name>Bruno Moreau</customer_name>
+    <subject>Where can I find the API docs?</subject>
+    <description>I am looking for the API documentation but the link in the footer is gone. This is critical: production down for our whole team.</description>
+    <status>in_progress</status>
+    <assigned_to>agent-2</assigned_to>
+    <tags>
+      <tag>question</tag>
+      <tag>docs</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Chrome 131</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3012</customer_id>
+    <customer_email>priya.wang12@example.com</customer_email>
+    <customer_name>Priya Wang</customer_name>
+    <subject>Cannot log in after password reset</subject>
+    <description>The 2FA code from my authenticator app is rejected every time, so I cannot sign in.</description>
+    <category>account_access</category>
+    <priority>medium</priority>
+    <status>waiting_customer</status>
+    <tags>
+      <tag>password</tag>
+      <tag>2fa</tag>
+    </tags>
+    <metadata>
+      <source>api</source>
+      <browser>Firefox 133</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3013</customer_id>
+    <customer_email>dana.tanaka13@example.com</customer_email>
+    <customer_name>Dana Tanaka</customer_name>
+    <subject>Uploads time out</subject>
+    <description>The dashboard shows &quot;Error 500&quot; after the latest update and nothing loads. Purely cosmetic, no rush.</description>
+    <category>technical_issue</category>
+    <priority>low</priority>
+    <status>resolved</status>
+    <assigned_to>agent-4</assigned_to>
+    <tags>
+      <tag>error</tag>
+      <tag>upload</tag>
+    </tags>
+    <metadata>
+      <source>chat</source>
+      <browser>Firefox 133</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3014</customer_id>
+    <customer_email>alice.moreau14@example.com</customer_email>
+    <customer_name>Alice Moreau</customer_name>
+    <subject>Payment method declined</subject>
+    <description>My payment was declined although the card is valid; please check the billing settings. We can&apos;t access anything right now.</description>
+    <category>billing_question</category>
+    <priority>urgent</priority>
+    <status>closed</status>
+    <assigned_to>agent-5</assigned_to>
+    <tags>
+      <tag>invoice</tag>
+    </tags>
+    <metadata>
+      <source>phone</source>
+      <browser>Safari 18.1</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3015</customer_id>
+    <customer_email>chen.novak15@example.com</customer_email>
+    <customer_name>Chen Novak</customer_name>
+    <subject>Export tickets to Excel</subject>
+    <description>We would like single sign-on support, an enhancement our IT team keeps asking for. This is important for our team this week.</description>
+    <status>new</status>
+    <tags>
+      <tag>ui</tag>
+      <tag>enhancement</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Firefox 133</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3016</customer_id>
+    <customer_email>priya.okafor16@example.com</customer_email>
+    <customer_name>Priya Okafor</customer_name>
+    <subject>Date picker shows the wrong month</subject>
+    <description>Steps to reproduce:
+1. Open a ticket
+2. Click the due date field
+Expected: the current month. Actual: January is shown.</description>
+    <category>bug_report</category>
+    <priority>medium</priority>
+    <status>in_progress</status>
+    <assigned_to>agent-2</assigned_to>
+    <tags>
+      <tag>ui</tag>
+      <tag>regression</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Safari 18.1</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3017</customer_id>
+    <customer_email>grace.moreau17@example.com</customer_email>
+    <customer_name>Grace Moreau</customer_name>
+    <subject>Where can I find the API docs?</subject>
+    <description>We are interested in a partnership with your company, who should we talk to? Only a minor issue.</description>
+    <category>other</category>
+    <priority>low</priority>
+    <status>waiting_customer</status>
+    <assigned_to>agent-3</assigned_to>
+    <tags>
+      <tag>general</tag>
+      <tag>feedback</tag>
+    </tags>
+    <metadata>
+      <source>api</source>
+      <browser>Safari 18.1</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3018</customer_id>
+    <customer_email>jonas.wang18@example.com</customer_email>
+    <customer_name>Jonas Wang</customer_name>
+    <subject>Locked out of my account</subject>
+    <description>My account was locked after three failed login attempts and the unlock link has expired. This is blocking our release, please help asap.</description>
+    <category>account_access</category>
+    <priority>high</priority>
+    <status>resolved</status>
+    <tags>
+      <tag>2fa</tag>
+      <tag>login</tag>
+    </tags>
+    <metadata>
+      <source>chat</source>
+      <browser>Edge 131</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3019</customer_id>
+    <customer_email>farid.silva19@example.com</customer_email>
+    <customer_name>Farid Silva</customer_name>
+    <subject>Sync keeps failing</subject>
+    <description>The desktop app crashes every time I export a report to PDF.</description>
+    <status>closed</status>
+    <assigned_to>agent-5</assigned_to>
+    <tags>
+      <tag>crash</tag>
+      <tag>error</tag>
+    </tags>
+    <metadata>
+      <source>phone</source>
+      <browser>Edge 131</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3020</customer_id>
+    <customer_email>olek.berg20@example.com</customer_email>
+    <customer_name>Olek Berg</customer_name>
+    <subject>Payment method declined</subject>
+    <description>My credit card was charged twice for the March subscription payment. Only a minor issue.</description>
+    <category>billing_question</category>
+    <priority>low</priority>
+    <status>new</status>
+    <assigned_to>agent-1</assigned_to>
+    <tags>
+      <tag>payment</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Samsung Internet 26</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3021</customer_id>
+    <customer_email>hiro.silva21@example.com</customer_email>
+    <customer_name>Hiro Silva</customer_name>
+    <subject>Add dark mode</subject>
+    <description>Idea: allow editing tags on many tickets at once. We can&apos;t access anything right now.</description>
+    <category>feature_request</category>
+    <priority>urgent</priority>
+    <status>in_progress</status>
+    <tags>
+      <tag>ui</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Samsung Internet 26</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3022</customer_id>
+    <customer_email>hiro.mensah22@example.com</customer_email>
+    <customer_name>Hiro Mensah</customer_name>
+    <subject>Date picker shows the wrong month</subject>
+    <description>To reproduce, add three items priced 0.10 to the cart. Expected total 0.30, actual total 0.31. This is important for our team this week.</description>
+    <category>bug_report</category>
+    <priority>high</priority>
+    <status>waiting_customer</status>
+    <assigned_to>agent-3</assigned_to>
+    <tags>
+      <tag>bug</tag>
+      <tag>ui</tag>
+    </tags>
+    <metadata>
+      <source>api</source>
+      <browser>Edge 131</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3023</customer_id>
+    <customer_email>mateo.fischer23@example.com</customer_email>
+    <customer_name>Mateo Fischer</customer_name>
+    <subject>Where can I find the API docs?</subject>
+    <description>Just wanted to say the onboarding call last week was very helpful.</description>
+    <status>resolved</status>
+    <assigned_to>agent-4</assigned_to>
+    <tags>
+      <tag>docs</tag>
+    </tags>
+    <metadata>
+      <source>chat</source>
+      <browser>Firefox 133</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3024</customer_id>
+    <customer_email>hiro.mensah24@example.com</customer_email>
+    <customer_name>Hiro Mensah</customer_name>
+    <subject>Password reset email never arrives</subject>
+    <description>My account was locked after three failed login attempts and the unlock link has expired. This looks like a security problem.</description>
+    <category>account_access</category>
+    <priority>urgent</priority>
+    <status>closed</status>
+    <tags>
+      <tag>2fa</tag>
+      <tag>account</tag>
+    </tags>
+    <metadata>
+      <source>phone</source>
+      <browser>Chrome 131</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3025</customer_id>
+    <customer_email>farid.novak25@example.com</customer_email>
+    <customer_name>Farid Novak</customer_name>
+    <subject>Sync keeps failing</subject>
+    <description>Data sync fails with a timeout error, so the mobile app shows stale data. This is blocking our release, please help asap.</description>
+    <category>technical_issue</category>
+    <priority>high</priority>
+    <status>new</status>
+    <assigned_to>agent-1</assigned_to>
+    <tags>
+      <tag>upload</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Safari 18.1</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3026</customer_id>
+    <customer_email>lena.silva26@example.com</customer_email>
+    <customer_name>Lena Silva</customer_name>
+    <subject>Charged twice this month</subject>
+    <description>My credit card was charged twice for the March subscription payment.</description>
+    <category>billing_question</category>
+    <priority>medium</priority>
+    <status>in_progress</status>
+    <assigned_to>agent-2</assigned_to>
+    <tags>
+      <tag>refund</tag>
+      <tag>payment</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Edge 131</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3027</customer_id>
+    <customer_email>mateo.berg27@example.com</customer_email>
+    <customer_name>Mateo Berg</customer_name>
+    <subject>Support for SSO login</subject>
+    <description>We would like single sign-on support, an enhancement our IT team keeps asking for. Only a minor issue.</description>
+    <status>waiting_customer</status>
+    <tags>
+      <tag>ui</tag>
+    </tags>
+    <metadata>
+      <source>api</source>
+      <browser>Safari 18.1</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3028</customer_id>
+    <customer_email>farid.kowalski28@example.com</customer_email>
+    <customer_name>Farid Kowalski</customer_name>
+    <subject>Search ignores the status filter</subject>
+    <description>To reproduce, add three items priced 0.10 to the cart. Expected total 0.30, actual total 0.31. This is critical: production down for our whole team.</description>
+    <category>bug_report</category>
+    <priority>urgent</priority>
+    <status>resolved</status>
+    <assigned_to>agent-4</assigned_to>
+    <tags>
+      <tag>ui</tag>
+    </tags>
+    <metadata>
+      <source>chat</source>
+      <browser>Edge 131</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-3029</customer_id>
+    <customer_email>grace.silva29@example.com</customer_email>
+    <customer_name>Grace Silva</customer_name>
+    <subject>Where can I find the API docs?</subject>
+    <description>Could you tell me the support office hours during the holidays? This is blocking our release, please help asap.</description>
+    <category>other</category>
+    <priority>high</priority>
+    <status>closed</status>
+    <assigned_to>agent-5</assigned_to>
+    <tags>
+      <tag>question</tag>
+    </tags>
+    <metadata>
+      <source>phone</source>
+      <browser>Safari 18.1</browser>
+      <device_type>tablet</device_type>
+    </metadata>
+  </ticket>
+</tickets>

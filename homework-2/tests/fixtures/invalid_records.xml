@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tickets>
+  <ticket>
+    <customer_id>CUST-9000</customer_id>
+    <customer_email>elif.berg0@example.com</customer_email>
+    <customer_name>Elif Berg</customer_name>
+    <subject>Cannot log in after password reset</subject>
+    <description>The 2FA code from my authenticator app is rejected every time, so I cannot sign in. We can&apos;t access anything right now.</description>
+    <category>account_access</category>
+    <priority>urgent</priority>
+    <status>new</status>
+    <tags>
+      <tag>account</tag>
+      <tag>login</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Firefox 133</browser>
+      <device_type>desktop</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-9001</customer_id>
+    <customer_email>broken@</customer_email>
+    <customer_name>Kofi Yilmaz</customer_name>
+    <subject>Sync keeps failing</subject>
+    <description>The dashboard shows &quot;Error 500&quot; after the latest update and nothing loads. This is blocking our release, please help asap.</description>
+    <category>technical_issue</category>
+    <priority>high</priority>
+    <status>in_progress</status>
+    <assigned_to>agent-2</assigned_to>
+    <tags>
+      <tag>error</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Edge 131</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-9000</customer_id>
+    <customer_email>elif.berg0@example.com</customer_email>
+    <customer_name>Elif Berg</customer_name>
+    <subject>Cannot log in after password reset</subject>
+    <description>The 2FA code from my authenticator app is rejected every time, so I cannot sign in. We can&apos;t access anything right now.</description>
+    <category>account_access</category>
+    <priority>urgent</priority>
+    <status>new</status>
+    <tags>
+      <tag>account</tag>
+      <tag>login</tag>
+    </tags>
+    <metadata>
+      <source>web_form</source>
+      <browser>Firefox 133</browser>
+      <device_type>smartwatch</device_type>
+    </metadata>
+  </ticket>
+  <ticket>
+    <customer_id>CUST-9001</customer_id>
+    <customer_email>kofi.yilmaz1@example.com</customer_email>
+    <customer_name>Kofi Yilmaz</customer_name>
+    <subject>Sync keeps failing</subject>
+    <description>The dashboard shows &quot;Error 500&quot; after the latest update and nothing loads. This is blocking our release, please help asap.</description>
+    <category>technical_issue</category>
+    <priority>high</priority>
+    <status>in_progress</status>
+    <assigned_to>agent-2</assigned_to>
+    <tags>
+      <tag>error</tag>
+    </tags>
+    <metadata>
+      <source>email</source>
+      <browser>Edge 131</browser>
+      <device_type>mobile</device_type>
+    </metadata>
+  </ticket>
+</tickets>

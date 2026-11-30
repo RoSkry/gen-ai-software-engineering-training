@@ -1,0 +1,373 @@
+[
+  {
+    "customer_id": "CUST-2000",
+    "customer_email": "alice.novak0@example.com",
+    "customer_name": "Alice Novak",
+    "subject": "2FA code not accepted",
+    "description": "The 2FA code from my authenticator app is rejected every time, so I cannot sign in. This looks like a security problem.",
+    "category": "account_access",
+    "priority": "urgent",
+    "status": "new",
+    "tags": [
+      "password",
+      "login"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Safari 18.1",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2001",
+    "customer_email": "lena.kowalski1@example.com",
+    "customer_name": "Lena Kowalski",
+    "subject": "Sync keeps failing",
+    "description": "Uploading files larger than 10 MB fails with a network error. This is blocking our release, please help asap.",
+    "category": "technical_issue",
+    "priority": "high",
+    "status": "in_progress",
+    "assigned_to": "agent-2",
+    "tags": [
+      "crash",
+      "error"
+    ],
+    "metadata": {
+      "source": "email",
+      "browser": "Safari 18.1",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-2002",
+    "customer_email": "elif.fischer2@example.com",
+    "customer_name": "Elif Fischer",
+    "subject": "Charged twice this month",
+    "description": "My payment was declined although the card is valid; please check the billing settings.",
+    "category": "billing_question",
+    "priority": "medium",
+    "status": "waiting_customer",
+    "assigned_to": "agent-3",
+    "tags": [
+      "invoice",
+      "refund"
+    ],
+    "metadata": {
+      "source": "api",
+      "browser": "Safari 18.1",
+      "device_type": "tablet"
+    }
+  },
+  {
+    "customer_id": "CUST-2003",
+    "customer_email": "mateo.novak3@example.com",
+    "customer_name": "Mateo Novak",
+    "subject": "Support for SSO login",
+    "description": "We would like single sign-on support, an enhancement our IT team keeps asking for. Purely cosmetic, no rush.",
+    "status": "resolved",
+    "tags": [
+      "export"
+    ],
+    "metadata": {
+      "source": "chat",
+      "browser": "Edge 131",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2004",
+    "customer_email": "olek.berg4@example.com",
+    "customer_name": "Olek Berg",
+    "subject": "Search ignores the status filter",
+    "description": "Steps to reproduce:\n1. Open a ticket\n2. Click the due date field\nExpected: the current month. Actual: January is shown. This is critical: production down for our whole team.",
+    "category": "bug_report",
+    "priority": "urgent",
+    "status": "closed",
+    "assigned_to": "agent-5",
+    "tags": [
+      "regression",
+      "bug"
+    ],
+    "metadata": {
+      "source": "phone",
+      "browser": "Edge 131",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-2005",
+    "customer_email": "farid.haddad5@example.com",
+    "customer_name": "Farid Haddad",
+    "subject": "Feedback on onboarding call",
+    "description": "I am looking for the API documentation but the link in the footer is gone. This is blocking our release, please help asap.",
+    "category": "other",
+    "priority": "high",
+    "status": "new",
+    "assigned_to": "agent-1",
+    "tags": [
+      "feedback",
+      "general"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Chrome 131",
+      "device_type": "tablet"
+    }
+  },
+  {
+    "customer_id": "CUST-2006",
+    "customer_email": "chen.mensah6@example.com",
+    "customer_name": "Chen Mensah",
+    "subject": "2FA code not accepted",
+    "description": "I reset my password this morning but the login page still says the password is wrong. Only a minor issue.",
+    "category": "account_access",
+    "priority": "low",
+    "status": "in_progress",
+    "tags": [
+      "password",
+      "2fa"
+    ],
+    "metadata": {
+      "source": "email",
+      "browser": "Samsung Internet 26",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2007",
+    "customer_email": "ines.berg7@example.com",
+    "customer_name": "Ines Berg",
+    "subject": "App crashes when exporting a report",
+    "description": "Uploading files larger than 10 MB fails with a network error. We can't access anything right now.",
+    "status": "waiting_customer",
+    "assigned_to": "agent-3",
+    "tags": [
+      "sync"
+    ],
+    "metadata": {
+      "source": "api",
+      "browser": "Samsung Internet 26",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-2008",
+    "customer_email": "priya.mensah8@example.com",
+    "customer_name": "Priya Mensah",
+    "subject": "Payment method declined",
+    "description": "My payment was declined although the card is valid; please check the billing settings. This is important for our team this week.",
+    "category": "billing_question",
+    "priority": "high",
+    "status": "resolved",
+    "assigned_to": "agent-4",
+    "tags": [
+      "payment"
+    ],
+    "metadata": {
+      "source": "chat",
+      "browser": "Chrome 131",
+      "device_type": "tablet"
+    }
+  },
+  {
+    "customer_id": "CUST-2009",
+    "customer_email": "ines.kowalski9@example.com",
+    "customer_name": "Ines Kowalski",
+    "subject": "Bulk edit for tags",
+    "description": "We would like single sign-on support, an enhancement our IT team keeps asking for.",
+    "category": "feature_request",
+    "priority": "medium",
+    "status": "closed",
+    "tags": [
+      "idea"
+    ],
+    "metadata": {
+      "source": "phone",
+      "browser": "Samsung Internet 26",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2010",
+    "customer_email": "grace.tanaka10@example.com",
+    "customer_name": "Grace Tanaka",
+    "subject": "Search ignores the status filter",
+    "description": "To reproduce, add three items priced 0.10 to the cart. Expected total 0.30, actual total 0.31. Purely cosmetic, no rush.",
+    "category": "bug_report",
+    "priority": "low",
+    "status": "new",
+    "assigned_to": "agent-1",
+    "tags": [
+      "bug"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Samsung Internet 26",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-2011",
+    "customer_email": "nadia.tanaka11@example.com",
+    "customer_name": "Nadia Tanaka",
+    "subject": "Feedback on onboarding call",
+    "description": "Just wanted to say the onboarding call last week was very helpful. This is critical: production down for our whole team.",
+    "status": "in_progress",
+    "assigned_to": "agent-2",
+    "tags": [
+      "feedback"
+    ],
+    "metadata": {
+      "source": "email",
+      "browser": "Firefox 133",
+      "device_type": "tablet"
+    }
+  },
+  {
+    "customer_id": "CUST-2012",
+    "customer_email": "priya.tanaka12@example.com",
+    "customer_name": "Priya Tanaka",
+    "subject": "Password reset email never arrives",
+    "description": "The 2FA code from my authenticator app is rejected every time, so I cannot sign in.",
+    "category": "account_access",
+    "priority": "medium",
+    "status": "waiting_customer",
+    "tags": [
+      "login"
+    ],
+    "metadata": {
+      "source": "api",
+      "browser": "Safari 18.1",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2013",
+    "customer_email": "jonas.silva13@example.com",
+    "customer_name": "Jonas Silva",
+    "subject": "Uploads time out",
+    "description": "The desktop app crashes every time I export a report to PDF. Only a minor issue.",
+    "category": "technical_issue",
+    "priority": "low",
+    "status": "resolved",
+    "assigned_to": "agent-4",
+    "tags": [
+      "upload"
+    ],
+    "metadata": {
+      "source": "chat",
+      "browser": "Edge 131",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-2014",
+    "customer_email": "priya.tanaka14@example.com",
+    "customer_name": "Priya Tanaka",
+    "subject": "Need a copy of my invoice",
+    "description": "My payment was declined although the card is valid; please check the billing settings. This looks like a security problem.",
+    "category": "billing_question",
+    "priority": "urgent",
+    "status": "closed",
+    "assigned_to": "agent-5",
+    "tags": [
+      "invoice"
+    ],
+    "metadata": {
+      "source": "phone",
+      "browser": "Edge 131",
+      "device_type": "tablet"
+    }
+  },
+  {
+    "customer_id": "CUST-2015",
+    "customer_email": "nadia.wang15@example.com",
+    "customer_name": "Nadia Wang",
+    "subject": "Support for SSO login",
+    "description": "Feature request: please add an option to export tickets to Excel. This is important for our team this week.",
+    "status": "new",
+    "tags": [
+      "enhancement",
+      "ui"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Safari 18.1",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2016",
+    "customer_email": "chen.novak16@example.com",
+    "customer_name": "Chen Novak",
+    "subject": "Date picker shows the wrong month",
+    "description": "Steps to reproduce:\n1. Open a ticket\n2. Click the due date field\nExpected: the current month. Actual: January is shown.",
+    "category": "bug_report",
+    "priority": "medium",
+    "status": "in_progress",
+    "assigned_to": "agent-2",
+    "tags": [
+      "calculation"
+    ],
+    "metadata": {
+      "source": "email",
+      "browser": "Chrome 131",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-2017",
+    "customer_email": "chen.yilmaz17@example.com",
+    "customer_name": "Chen Yilmaz",
+    "subject": "Partnership inquiry",
+    "description": "Just wanted to say the onboarding call last week was very helpful. Only a minor issue.",
+    "category": "other",
+    "priority": "low",
+    "status": "waiting_customer",
+    "assigned_to": "agent-3",
+    "tags": [
+      "general"
+    ],
+    "metadata": {
+      "source": "api",
+      "browser": "Edge 131",
+      "device_type": "tablet"
+    }
+  },
+  {
+    "customer_id": "CUST-2018",
+    "customer_email": "mateo.okafor18@example.com",
+    "customer_name": "Mateo Okafor",
+    "subject": "2FA code not accepted",
+    "description": "My account was locked after three failed login attempts and the unlock link has expired. This is important for our team this week.",
+    "category": "account_access",
+    "priority": "high",
+    "status": "resolved",
+    "tags": [
+      "password"
+    ],
+    "metadata": {
+      "source": "chat",
+      "browser": "Edge 131",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-2019",
+    "customer_email": "bruno.kowalski19@example.com",
+    "customer_name": "Bruno Kowalski",
+    "subject": "Uploads time out",
+    "description": "Uploading files larger than 10 MB fails with a network error.",
+    "status": "closed",
+    "assigned_to": "agent-5",
+    "tags": [
+      "error",
+      "upload"
+    ],
+    "metadata": {
+      "source": "phone",
+      "browser": "Firefox 133",
+      "device_type": "mobile"
+    }
+  }
+]
