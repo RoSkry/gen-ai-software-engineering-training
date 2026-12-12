@@ -38,7 +38,7 @@ Role: Lead Product Engineer, regulated FinTech (EU-based card issuer, PCI DSS sc
 | `T-n` | Low-level task (one deliverable slice) | T-10 Freeze/unfreeze endpoints | spec §Low-Level Tasks |
 | `V-n` | Verification item (test, check, review) | V-5 Webhook load test | spec §Verification |
 | `CP-n` | Review checkpoint (design, security, compliance, post-launch) | CP-3 Compliance sign-off | spec §Verification |
-| `A-n` | Assumption to confirm at CP-1 | A-4 Traffic model | spec §Glossary & Assumptions |
+| `A-n` | Assumption to confirm at CP-1 | A-4 Traffic model | spec §Glossary & Assumptions (each assumption is referenced back from the IDs it affects) |
 
 Rules:
 - IDs are stable. A retired ID is never reused; it is marked `(withdrawn)`.
@@ -64,7 +64,7 @@ Rules:
 
 ---
 
-## 4. Edge cases and failure modes (draft, 38)
+## 4. Edge cases and failure modes (draft, 39)
 
 Grouped. Each will become an `EC-n` row with expected behavior and audit implication.
 
@@ -117,6 +117,7 @@ Grouped. Each will become an `EC-n` row with expected behavior and audit implica
 36. **Residual risk:** a freeze is committed locally (`processor_sync = PENDING`) while the webhook is unavailable → the processor's stand-in may approve a purchase on a locally frozen card. Required: P1 alert `StandInApprovalOnFrozenCard`, runbook `docs/runbooks/stand-in-approval-on-frozen-card.md`, fraud review of every such approval, accepted risk owned by the Head of Fraud.
 37. Step-up (PSD2 SCA) is missing or expired on create, unfreeze or a limit increase → 401 `STEP_UP_REQUIRED`, retry with the same `Idempotency-Key`. Freeze and limit decreases never ask for step-up.
 38. A card number (`pan`, `card_number`, `cvv`…) appears in an inbound processor payload, or a Luhn-valid number in a log line → the field is dropped or redacted and a security alert is raised.
+39. Freeze or unfreeze on a card still in `PENDING_ISSUE` → 409 `CARD_NOT_ACTIVE` (retryable); the webhook already declines every authorization on it. Limits may still be set and sync on activation.
 
 ---
 
@@ -228,7 +229,7 @@ The homework deliverables themselves (`specification.md`, etc.) are separate fro
 - T-31 Auto-heal toward the most restrictive state + ops alert
 
 **Cross-cutting verification & ops**
-- T-32 GDPR erasure handler (pseudonymize, keep regulated records) · NFR-17 · EC-29 · verified by V-20
+- T-32 GDPR erasure handler and retention purge (pseudonymize, keep regulated records, purge per IN-18) · NFR-17 · EC-29 · verified by V-20
 - T-33 Observability: SLO metrics, dashboards, alerts for NFR-1…NFR-16 and NFR-18 (step-up failure rate), and k6 load scripts
 
 Each task in the spec will use an extended template: *Prompt · Files to CREATE/UPDATE · Functions · Details · Serves/Applies/Covers/Verified-by · Acceptance criteria (checkboxes)*. - T-35 Stand-in monitor: detect stand-in approvals on locally frozen cards, P1 alert `StandInApprovalOnFrozenCard` and runbook `docs/runbooks/stand-in-approval-on-frozen-card.md` · MO-2/8 · EC-36
@@ -242,7 +243,7 @@ Each task in the spec will use an extended template: *Prompt · Files to CREATE/
 | V-1 | Card creation end to end + idempotent retry + step-up | MO-1, NFR-18, EC-1/2/5/37 |
 | V-2 | Eligibility and 5-card cap | MO-1, EC-3/4/6 |
 | V-3 | Freeze enforced while the processor status API is stubbed down | MO-2, NFR-3, EC-10 |
-| V-4 | Freeze state machine, `freeze_source`, If-Match rules (freeze never, unfreeze always), step-up on unfreeze only | MO-2, NFR-18, EC-7/8/9/12/37 |
+| V-4 | Freeze state machine, `freeze_source`, If-Match rules (freeze never, unfreeze always), step-up on unfreeze only, `PENDING_ISSUE` card | MO-2, NFR-18, EC-7/8/9/12/37/39 |
 | V-5 | Authorization-decision webhook load test | NFR-15 |
 | V-6 | Webhook stand-in fault injection, signature/replay checks, refund on frozen card, stand-in alert drill | EC-33/34/35/36 |
 | V-7 | Limits validation (property-based) + step-up on increases only | MO-3, NFR-18, EC-13/14/17/37 |
@@ -287,7 +288,7 @@ The checks in V-1…V-20 above cover per-MO e2e checks, a freeze-enforcement tes
 
 ## 9. Structure of the supporting files
 
-**`homework-3/specification.md`**: Header (title, instruction line, version) · 1 High-level objective + scope sentence · 2 Stakeholders · 3 Mid-level objectives (MO-1…MO-8) · 4 Non-functional & policy (NFR table: assumed / regulatory) · 5 Implementation notes (IN-1…IN-22, grouped) · 6 Context: beginning / ending · 7 Edge cases & failure modes (EC table + key-flow narratives) · 8 Low-level tasks (T-1…T-35, grouped by MO) · 9 Verification plan (V-1…V-20 + checkpoints CP-1…CP-4) · 10 Performance & capacity (traffic model, how each NFR is measured) · 11 Traceability matrix + coverage checks · 12 Glossary & assumptions (A-1…A-11).
+**`homework-3/specification.md`**: Header (title, instruction line, version) · 1 High-level objective + scope sentence · 2 Stakeholders · 3 Mid-level objectives (MO-1…MO-8) · 4 Non-functional & policy (NFR table: assumed / regulatory) · 5 Implementation notes (IN-1…IN-22, grouped) · 6 Context: beginning / ending · 7 Edge cases & failure modes (EC table + key-flow narratives) · 8 Low-level tasks (T-1…T-35, grouped by MO) · 9 Verification plan (V-1…V-20 + checkpoints CP-1…CP-4) · 10 Performance & capacity (traffic model, how each NFR is measured) · 11 Traceability matrix + coverage checks · 12 Glossary & assumptions (A-1…A-14).
 
 **`homework-3/agents.md`** (agent guidelines, tool-agnostic):
 1 Purpose & how to use the spec (read order, ID references in commits/PRs) · 2 Tech stack assumptions · 3 Domain rules (card states, freeze_source, limits, maker-checker) · 4 Hard "never" rules (PAN/CVV, floats for money, local time, bypassing audit, self-approval, logging PII) · 5 Always rules (idempotent writes, outbox audit, version checks, most-restrictive fail-safe) · 6 Code style & naming · 7 Error handling & codes · 8 Testing & verification expectations (which V a task must satisfy, fixtures, no orphan EC/NFR) · 9 How to treat edge cases (look up EC-n, ask when uncovered, never invent limits) · 10 Security & compliance checklist before PR · 11 When to stop and ask a human.
@@ -307,5 +308,5 @@ Project one-liner + pointer to spec/agents.md/PLAN · Layout · Naming (IDs, fil
 
 ## Verification of this step
 - `homework-3/docs/PLAN.md` exists and contains §1–§9.
-- Checklist: 8 MOs (6–8 ✓), 38 ECs (≥ 20 ✓), 18 NFRs each with a number + reason, 20 V items, 35 tasks (25–35 ✓), all with checkbox acceptance criteria, ID scheme + matrix described, practices mapped to layers, file structures defined.
+- Checklist: 8 MOs (6–8 ✓), 39 ECs (≥ 20 ✓), 18 NFRs each with a number + reason, 20 V items, 35 tasks (25–35 ✓), all with checkbox acceptance criteria, ID scheme + matrix described, practices mapped to layers, file structures defined.
 - `git status` shows only that one new file.
