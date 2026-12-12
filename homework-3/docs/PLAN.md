@@ -143,6 +143,7 @@ Grouped. Each will become an `EC-n` row with expected behavior and audit implica
 | NFR-16 | Read-your-writes: after a 200 on create, freeze, unfreeze or limits, the same user's `GET /cards/{id}` returns the new state and `version` at once (served from the primary, never a replica or stale cache) | A user who has just frozen a card and sees "active" will panic, retry or call support. Consistency of one's own writes is part of trust in a security control |
 | NFR-17 | Privacy & data minimisation: only the personal data each purpose needs; audit records hold IDs, not names; erasure completed ≤ 30 days by pseudonymisation, keeping records under legal retention (EC-29). *Regulatory:* GDPR Art. 5(1)(c), 12(3), 17(3)(b) | Erasure and legal record-keeping conflict; pseudonymisation satisfies both |
 | NFR-18 | PSD2 step-up (SCA): card creation, unfreeze and limit increases need an SCA-verified session (step-up valid 5 min); freeze and limit decreases need only a normal session. *Regulatory:* PSD2 Art. 97(1)(c) | Actions that raise what a stolen session could spend need step-up; risk-reducing actions must never be slowed down |
+| NFR-19 | Account-restriction freeze: when a customer's account becomes `RESTRICTED` or `CLOSED`, all non-closed cards are frozen (`COMPLIANCE`) within 30 s p99 of the event, consumer lag included; alert at lag > 60 s. *Assumed target.* Resolves A-14 (IN-23, T-36, V-21) |
 
 **Coverage rules for NFR-17/18 (binding for later steps):**
 - NFR-18 MUST be covered by acceptance criteria in **T-8** (card creation), **T-10** (unfreeze only; freeze stays without step-up) and **T-14** (limit increases only; decreases stay without step-up).
@@ -176,7 +177,7 @@ The homework deliverables themselves (`specification.md`, etc.) are separate fro
 
 ---
 
-## 7. Low-level task outline (35 tasks)
+## 7. Low-level task outline (36 tasks; the original 25–35 range is exceeded on purpose for A-14)
 
 **Foundation (serves all MOs)**
 - T-1 Card domain model & state machine (`PENDING_ISSUE → ACTIVE ⇄ FROZEN → CLOSED`, freeze_source) · MO-1/2/7
@@ -236,7 +237,7 @@ Each task in the spec will use an extended template: *Prompt · Files to CREATE/
 
 **Every task (all 35) ends with checkbox acceptance criteria** (typically 3–6 checkable items, each naming the EC, NFR or V it proves where applicable).
 
-**Verification items: fixed numbering V-1…V-20** (the MO "Verified by" lines in `specification.md` already use these IDs; §9 Verification must define them with exactly these numbers):
+**Verification items: fixed numbering V-1…V-21** (the MO "Verified by" lines in `specification.md` already use these IDs; §9 Verification must define them with exactly these numbers):
 
 | V | Check | Main targets |
 |---|---|---|
@@ -260,8 +261,9 @@ Each task in the spec will use an extended template: *Prompt · Files to CREATE/
 | V-18 | Latency and rate-limit load test | NFR-1/2/7/8, EC-31/32 |
 | V-19 | Manual compliance review checkpoint before go-live | all MOs |
 | V-20 | GDPR erasure test (pseudonymised, retained records intact) | NFR-17, EC-29, T-32 |
+| V-21 | Account-restriction auto-freeze (duplicate, out-of-order, gap, invalid events; no auto-unfreeze; maker-checker lift only while account `ACTIVE`; P-hold capacity) | MO-2, MO-7, NFR-19, EC-9/40/41/42/43, T-36 |
 
-The checks in V-1…V-20 above cover per-MO e2e checks, a freeze-enforcement test (commit a freeze with the processor status API stubbed down → the next webhook decision is a decline), a webhook latency load test (NFR-15) and a stand-in fault-injection test (EC-33), a **read-your-writes test** (NFR-16: for each of create/freeze/unfreeze/limits, a GET right after the 200 returns the new state and `version`, run with replica lag injected to prove the read goes to the primary), a reset-time test (EC-16: `daily_resets_at` correct across UTC midnight and month end), limits property-based tests, pagination stability test, audit completeness check (count of commands = count of audit records per correlation ID), hash-chain tamper test, maker-checker negative tests, reconciliation fixture with seeded drift, PAN-leak log scan, and a manual compliance review checkpoint before go-live.
+The checks in V-1…V-21 above cover per-MO e2e checks, a freeze-enforcement test (commit a freeze with the processor status API stubbed down → the next webhook decision is a decline), a webhook latency load test (NFR-15) and a stand-in fault-injection test (EC-33), a **read-your-writes test** (NFR-16: for each of create/freeze/unfreeze/limits, a GET right after the 200 returns the new state and `version`, run with replica lag injected to prove the read goes to the primary), a reset-time test (EC-16: `daily_resets_at` correct across UTC midnight and month end), limits property-based tests, pagination stability test, audit completeness check (count of commands = count of audit records per correlation ID), hash-chain tamper test, maker-checker negative tests, reconciliation fixture with seeded drift, PAN-leak log scan, and a manual compliance review checkpoint before go-live.
 
 ---
 
@@ -308,5 +310,11 @@ Project one-liner + pointer to spec/agents.md/PLAN · Layout · Naming (IDs, fil
 
 ## Verification of this step
 - `homework-3/docs/PLAN.md` exists and contains §1–§9.
-- Checklist: 8 MOs (6–8 ✓), 39 ECs (≥ 20 ✓), 18 NFRs each with a number + reason, 20 V items, 35 tasks (25–35 ✓), all with checkbox acceptance criteria, ID scheme + matrix described, practices mapped to layers, file structures defined.
+- Checklist: 8 MOs (6–8 ✓), 43 ECs (≥ 20 ✓), 19 NFRs each with a number + reason, 21 V items, 36 tasks (25–35 exceeded on purpose, A-14), all with checkbox acceptance criteria, ID scheme + matrix described, practices mapped to layers, file structures defined.
 - `git status` shows only that one new file.
+
+
+## Update 2026-12-13: A-14 resolved (spec v1.2)
+
+- customer-service publishes `customer.account_status_changed.v1` (existing, a dependency). card-service consumes it (IN-23, T-36): `RESTRICTED` or `CLOSED` freezes all non-closed cards with the new `freeze_source = COMPLIANCE` (precedence `COMPLIANCE > FRAUD > OPS > USER`, cardholder cannot lift). A lifted restriction does **not** unfreeze: maker-checker `LIFT_FREEZE`, allowed only while the account is `ACTIVE`, restoring the earlier source (`prior_freeze_source`).
+- New: NFR-19, IN-23, EC-40 (restriction), EC-41 (duplicate, out-of-order, gap, invalid events), EC-42 (restriction lifted), EC-43 (card still being issued), T-36, V-21, `P-hold` load profile. A-14 is a decision record in §12.2. Counts: MO 8, NFR 19, IN 23, EC 43, T 36, V 21, CP 4, A 14.
