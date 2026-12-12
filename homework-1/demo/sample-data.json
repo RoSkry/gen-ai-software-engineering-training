@@ -1,0 +1,22 @@
+{
+  "description": "Seed data loaded with SEED=true (demo/run.sh, demo/run.bat). Records are processed in order through the normal transaction service, so validation and the no-overdraft rule apply; id and status are assigned by the server. The historical 'timestamp' is imported by the seed loader only (the public API rejects client timestamps) and must be in chronological order. The 2024-01-31T23:59:59Z and 2024-02-01T00:00:00Z records sit on the edge of the TASKS.md range from=2024-01-01&to=2024-01-31 (8 matches). The last record is an intentional overdraft and is stored as failed (INSUFFICIENT_FUNDS).",
+  "expectedBalancesAfterSeed": {
+    "ACC-12345": { "USD": 4749.25, "EUR": 1000.51 },
+    "ACC-67890": { "USD": 880.75 },
+    "ACC-ABC12": { "EUR": 949.74, "JPY": 255000 },
+    "ACC-XYZ99": { "JPY": 45000 }
+  },
+  "transactions": [
+    { "timestamp": "2024-01-02T09:00:00Z", "toAccount": "ACC-12345", "amount": 5000.00, "currency": "USD", "type": "deposit" },
+    { "timestamp": "2024-01-03T10:15:00Z", "toAccount": "ACC-12345", "amount": 1200.50, "currency": "EUR", "type": "deposit" },
+    { "timestamp": "2024-01-05T14:30:00Z", "toAccount": "ACC-67890", "amount": 750.00, "currency": "USD", "type": "deposit" },
+    { "timestamp": "2024-01-08T08:00:00Z", "toAccount": "ACC-ABC12", "amount": 300000, "currency": "JPY", "type": "deposit" },
+    { "timestamp": "2024-01-10T11:45:00Z", "toAccount": "ACC-ABC12", "amount": 800.00, "currency": "EUR", "type": "deposit" },
+    { "timestamp": "2024-01-15T16:20:00Z", "fromAccount": "ACC-12345", "toAccount": "ACC-67890", "amount": 250.75, "currency": "USD", "type": "transfer" },
+    { "timestamp": "2024-01-22T12:00:00Z", "fromAccount": "ACC-67890", "amount": 120.00, "currency": "USD", "type": "withdrawal" },
+    { "timestamp": "2024-01-31T23:59:59Z", "fromAccount": "ACC-ABC12", "toAccount": "ACC-XYZ99", "amount": 45000, "currency": "JPY", "type": "transfer" },
+    { "timestamp": "2024-02-01T00:00:00Z", "fromAccount": "ACC-12345", "toAccount": "ACC-ABC12", "amount": 199.99, "currency": "EUR", "type": "transfer" },
+    { "timestamp": "2024-02-14T09:30:00Z", "fromAccount": "ACC-ABC12", "amount": 50.25, "currency": "EUR", "type": "withdrawal" },
+    { "timestamp": "2024-02-20T17:00:00Z", "fromAccount": "ACC-XYZ99", "amount": 100000, "currency": "JPY", "type": "withdrawal" }
+  ]
+}
