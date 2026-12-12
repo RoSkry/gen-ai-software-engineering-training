@@ -1,7 +1,7 @@
 # Homework 3 Plan: Virtual Card Lifecycle Specification Package
 
 ## Context
-Homework 3 ([TASKS.md](homework-3/TASKS.md)) is graded on a **specification package**, not on code. It needs a layered `specification.md`, plus `agents.md`, one editor rules file and `README.md`. The template in [specification-TEMPLATE-example.md](homework-3/specification-TEMPLATE-example.md) is a minimal starting point that we must go beyond. This plan fixes scope, IDs, objectives, edge cases, NFR numbers, context, tasks and file structure **before** any spec text is written, so the spec is traceable from goals down to tasks.
+Homework 3 ([TASKS.md](../TASKS.md)) is graded on a **specification package**, not on code. It needs a layered `specification.md`, plus `agents.md`, one editor rules file and `README.md`. The template in [specification-TEMPLATE-example.md](../specification-TEMPLATE-example.md) is a minimal starting point that we must go beyond. This plan fixes scope, IDs, objectives, edge cases, NFR numbers, context, tasks and file structure **before** any spec text is written, so the spec is traceable from goals down to tasks.
 
 **What happens after approval:** this plan is copied verbatim to `homework-3/docs/PLAN.md`, and work stops there. No `specification.md`, `agents.md`, `CLAUDE.md` or `README.md` is written yet.
 
