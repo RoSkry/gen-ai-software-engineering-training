@@ -36,7 +36,9 @@ Role: Lead Product Engineer, regulated FinTech (EU-based card issuer, PCI DSS sc
 | `IN-n` | Implementation note / guardrail | IN-4 Money as integer minor units | spec §Implementation Notes |
 | `EC-n` | Edge case / failure mode with expected behavior | EC-7 Concurrent freeze + unfreeze | spec §Edge Cases |
 | `T-n` | Low-level task (one deliverable slice) | T-10 Freeze/unfreeze endpoints | spec §Low-Level Tasks |
-| `V-n` | Verification item (test, check, review) | V-5 Freeze propagation load test | spec §Verification |
+| `V-n` | Verification item (test, check, review) | V-5 Webhook load test | spec §Verification |
+| `CP-n` | Review checkpoint (design, security, compliance, post-launch) | CP-3 Compliance sign-off | spec §Verification |
+| `A-n` | Assumption to confirm at CP-1 | A-4 Traffic model | spec §Glossary & Assumptions |
 
 Rules:
 - IDs are stable. A retired ID is never reused; it is marked `(withdrawn)`.
@@ -285,7 +287,7 @@ The checks in V-1…V-20 above cover per-MO e2e checks, a freeze-enforcement tes
 
 ## 9. Structure of the supporting files
 
-**`homework-3/specification.md`**: Header (title, instruction line, version) · 1 High-level objective + scope sentence · 2 Stakeholders · 3 Mid-level objectives (MO-1…MO-8) · 4 Non-functional & policy (NFR table: assumed / regulatory) · 5 Implementation notes (IN-1…IN-22, grouped) · 6 Context: beginning / ending · 7 Edge cases & failure modes (EC table + key-flow narratives) · 8 Low-level tasks (T-1…T-35, grouped by MO) · 9 Verification (V-1…V-20 + review checkpoints) · 10 Traceability matrix + coverage check · 11 Glossary & assumptions.
+**`homework-3/specification.md`**: Header (title, instruction line, version) · 1 High-level objective + scope sentence · 2 Stakeholders · 3 Mid-level objectives (MO-1…MO-8) · 4 Non-functional & policy (NFR table: assumed / regulatory) · 5 Implementation notes (IN-1…IN-22, grouped) · 6 Context: beginning / ending · 7 Edge cases & failure modes (EC table + key-flow narratives) · 8 Low-level tasks (T-1…T-35, grouped by MO) · 9 Verification plan (V-1…V-20 + checkpoints CP-1…CP-4) · 10 Performance & capacity (traffic model, how each NFR is measured) · 11 Traceability matrix + coverage checks · 12 Glossary & assumptions (A-1…A-11).
 
 **`homework-3/agents.md`** (agent guidelines, tool-agnostic):
 1 Purpose & how to use the spec (read order, ID references in commits/PRs) · 2 Tech stack assumptions · 3 Domain rules (card states, freeze_source, limits, maker-checker) · 4 Hard "never" rules (PAN/CVV, floats for money, local time, bypassing audit, self-approval, logging PII) · 5 Always rules (idempotent writes, outbox audit, version checks, most-restrictive fail-safe) · 6 Code style & naming · 7 Error handling & codes · 8 Testing & verification expectations (which V a task must satisfy, fixtures, no orphan EC/NFR) · 9 How to treat edge cases (look up EC-n, ask when uncovered, never invent limits) · 10 Security & compliance checklist before PR · 11 When to stop and ask a human.

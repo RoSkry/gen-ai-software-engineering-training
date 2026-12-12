@@ -4,13 +4,13 @@
 
 | | |
 |---|---|
-| **Version** | 0.4 (draft: sections 1–8 of 11) |
+| **Version** | 1.0 (complete: sections 1–12) |
 | **Date** | 2026-12-12 |
 | **Plan** | [docs/PLAN.md](docs/PLAN.md) |
 | **Agent rules** | [agents.md](agents.md) · [CLAUDE.md](CLAUDE.md) |
 
 **Reading conventions**
-- Requirements carry stable IDs: `MO-` objective, `NFR-` non-functional & policy, `IN-` implementation note, `EC-` edge case, `T-` task, `V-` verification item. IDs are never reused; a retired ID is marked *(withdrawn)*.
+- Requirements carry stable IDs: `MO-` objective, `NFR-` non-functional & policy, `IN-` implementation note, `EC-` edge case, `T-` task, `V-` verification item, `CP-` review checkpoint, `A-` assumption. IDs are never reused; a retired ID is marked *(withdrawn)*.
 - **MUST**, **MUST NOT** and **SHOULD** are used as in RFC 2119.
 - Money is written in major units for readability (e.g. EUR 1,000.00). The system stores and transmits it as integer minor units plus an ISO 4217 code (e.g. `100000` + `EUR`).
 - All times are UTC. "Assumed target" marks a number chosen by the product team, not taken from a regulation; each one comes with its reason.
@@ -52,7 +52,7 @@ A cardholder whose KYC status is `VERIFIED` and whose account is `ACTIVE` can cr
 - Retrying the request with the same `Idempotency-Key` returns the same card. No customer ever has two cards from one logical request (EC-1, EC-2).
 - A customer holds at most **5** non-closed cards (EC-3). Ineligible customers get no card and cause no processor call (EC-4).
 
-**Verified by:** V-1, V-2, V-16, V-19
+**Verified by:** V-1, V-2, V-16, V-18, V-19
 
 ### MO-2: Freeze / unfreeze
 A cardholder can freeze a card, and from the moment the freeze is acknowledged, no new authorization on that card is approved.
@@ -61,7 +61,7 @@ A cardholder can freeze a card, and from the moment the freeze is acknowledged, 
 - A freeze carries a `freeze_source` (`USER`, `OPS` or `FRAUD`). The cardholder can lift only a `USER` freeze (EC-9). Lifting an `OPS`/`FRAUD` freeze requires maker-checker approval (MO-7).
 - Freezing a frozen card, or unfreezing an active one, is a no-op that succeeds (EC-8). A freeze always succeeds, whatever version the client holds. An unfreeze must name the current `version`, so a stale device can't undo a newer freeze (EC-7). A closed card rejects all commands (EC-12).
 
-**Verified by:** V-3, V-4, V-5, V-6, V-16, V-19
+**Verified by:** V-3, V-4, V-5, V-6, V-16, V-18, V-19
 
 ### MO-3: Spending limits
 A cardholder can set per-transaction, daily and monthly limits on a card, and new authorizations respect them.
@@ -121,7 +121,7 @@ The card state and limits we hold and the state at the processor converge, and a
 - A daily reconciliation job compares every non-closed card (state + limits) with the processor and records every difference as a drift record.
 - Drift is healed toward the **more restrictive** state (e.g. we say `FROZEN`, the processor says `ACTIVE` → re-freeze at the processor) and raised to ops (EC-30). Drift never makes a card less restricted without a human decision.
 
-**Verified by:** V-15, V-19
+**Verified by:** V-3, V-15, V-19
 
 ---
 
@@ -534,6 +534,8 @@ tests/e2e/                         # end-to-end flows per MO
 tests/load/*.js                    # k6 scripts (V-5, V-18)
 fixtures/customers.json            # eligible, ineligible, at-cap, erased customers
 fixtures/processor-webhooks/       # authorization/transaction samples incl. stand-in, reversal, partial post
+fixtures/ledger/                   # ledger postings + expected transaction snapshot (V-9)
+fixtures/recon/                    # seeded drift among 10,000 cards (V-15)
 deploy/observability/              # dashboards and alert rules as code (T-33, T-35)
 ```
 
@@ -705,7 +707,7 @@ Each row states what the user sees, what the system does, and what it means for 
   - [ ] An integration test with an injected replica lag shows that `findByPublicId` used by the card read path never reads the replica (NFR-16).
 
 ### T-3: Money, identifier and time libraries
-**Serves:** all · **Applies:** IN-1, IN-2, IN-3, IN-4, IN-5, IN-6, IN-7 · **Covers:** EC-16, EC-17 · **Verified by:** V-7, V-8 · **Depends on:** none
+**Serves:** MO-1, MO-2, MO-3, MO-4, MO-5, MO-6, MO-7, MO-8 · **Applies:** IN-1, IN-2, IN-3, IN-4, IN-5, IN-6, IN-7 · **Covers:** EC-16, EC-17 · **Verified by:** V-7, V-8 · **Depends on:** none
 
 - **Prompt to run:** "Create the shared libraries `money`, `ids` and a `Clock` abstraction as specified in IN-1 to IN-7. No floating point anywhere. Include JSON (de)serialisers that reject anything IN-1 forbids."
 - **Create / update:** `libs/money/Money.kt`, `libs/money/Currency.kt`, `libs/money/MoneyJson.kt`, `libs/ids/PublicId.kt`, `libs/ids/IdPrefix.kt`, `libs/time/UtcClock.kt`, `libs/time/LimitPeriods.kt`
@@ -724,7 +726,7 @@ Each row states what the user sees, what the system does, and what it means for 
   - [ ] An offset time such as `2026-12-12T23:30:00+02:00` is rejected by the timestamp parser.
 
 ### T-4: Error envelope, error catalogue and PAN-safe log redaction
-**Serves:** all · **Applies:** IN-10, IN-11, IN-15, NFR-12 · **Covers:** EC-23, EC-38 · **Verified by:** V-17 · **Depends on:** none
+**Serves:** MO-1, MO-2, MO-3, MO-4, MO-5, MO-6, MO-7, MO-8 · **Applies:** IN-10, IN-11, IN-15, NFR-12 · **Covers:** EC-23, EC-38 · **Verified by:** V-17 · **Depends on:** none
 
 - **Prompt to run:** "Create the `errors` and `log-redaction` libraries. Implement the error envelope and the status/retryable table of IN-11, the error catalogue document, a Logback converter that redacts Luhn-valid 13–19-digit numbers, and a payload filter that drops card-data fields."
 - **Create / update:** `libs/errors/ApiError.kt`, `libs/errors/ErrorCode.kt`, `libs/errors/ErrorEnvelope.kt`, `libs/errors/GlobalExceptionHandler.kt`, `libs/log-redaction/PanRedactingConverter.kt`, `libs/log-redaction/PayloadPanFilter.kt`, `contracts/errors.md`
@@ -1345,7 +1347,7 @@ Each row states what the user sees, what the system does, and what it means for 
   - [ ] An open card is closed, with audit, before pseudonymisation.
 
 ### T-33: Observability, SLO alerts and load scripts
-**Serves:** all · **Applies:** NFR-1 to NFR-16, NFR-18 · **Covers:** EC-28, EC-33 · **Verified by:** V-5, V-18, V-19 · **Depends on:** T-11, T-12, T-19, T-23, T-30, T-34, T-35
+**Serves:** MO-1, MO-2, MO-3, MO-4, MO-5, MO-6, MO-7, MO-8 · **Applies:** NFR-1 to NFR-16, NFR-18 · **Covers:** EC-28, EC-33 · **Verified by:** V-5, V-18, V-19 · **Depends on:** T-11, T-12, T-19, T-23, T-30, T-34, T-35
 
 - **Prompt to run:** "Create the dashboards, alert rules and k6 load scripts so that every numeric target in section 4 has a metric, a threshold and an owner."
 - **Create / update:** `deploy/observability/dashboards/*.json`, `deploy/observability/alerts/*.yaml`, `tests/load/webhook-decisions.js`, `tests/load/cardholder-api.js`, `tests/load/ratelimit.js`, `tests/load/recon.js`
@@ -1377,3 +1379,499 @@ Numbers follow `Depends on`. Tasks in the same wave can be built in parallel.
 | 6 | T-9, T-10, T-14, T-17, T-20, T-32, T-33 |
 | 7 | T-27 |
 | 8 | T-28 |
+
+---
+
+## 9. Verification Plan
+
+Each verification item says how we **know** an objective, NFR or edge case is met.
+- **Verifies** names the MO, NFR and EC it proves. **Tasks** lists the tasks whose acceptance criteria point to it.
+- **Pass condition** is binary: it either holds or the item fails.
+- **Runs** says when it is executed: *PR* = every pull request in CI; *nightly* = against `staging`; *pre-release* = before each production release; *pre-go-live* = once before the first launch and again after any change to the item's scope.
+
+Measurement methods for the numeric targets are in §10. Fixtures live in `fixtures/` (§6.2) and contain no real personal data; card numbers in tests are published Luhn-valid test numbers only.
+
+### V-1: Card creation end to end, idempotent retry and step-up
+- **Type:** e2e + integration
+- **Verifies:** MO-1 · NFR-2, NFR-14, NFR-18 · EC-1, EC-2, EC-5, EC-37
+- **Tasks:** T-5, T-6, T-8, T-9
+- **Fixtures / data:** `fixtures/customers.json` (eligible customers); processor via WireMock (CI) and the processor sandbox (staging); tokens with and without `acr = urn:psd2:sca`.
+- **Pass condition:** all of:
+  1. 100 creations, each retried 3 times with the same `Idempotency-Key`, give exactly 100 cards locally, 100 at the processor and 100 `CARD_CREATED` audit records.
+  2. Same key with a different body → 409 `IDEMPOTENCY_KEY_REUSED` and no new row.
+  3. Processor delayed 5 s → 202 `PENDING_ISSUE`, then `ACTIVE` within 60 s, and 0 duplicate cards at the processor.
+  4. No step-up → 401 `STEP_UP_REQUIRED` with the RFC 9470 header, no row and no stored key; the retry after step-up succeeds and its audit record has `sca`.
+  5. A key replayed at 23 h 59 min returns the stored response; at 24 h 01 min it is treated as new (NFR-14, injected clock).
+- **Runs:** PR (integration), nightly (e2e)
+
+### V-2: Eligibility and the 5-card cap
+- **Type:** integration
+- **Verifies:** MO-1 · EC-3, EC-4, EC-6
+- **Tasks:** T-7, T-8
+- **Fixtures / data:** `fixtures/customers.json` profiles `verified_active`, `kyc_pending`, `account_restricted`, `account_closed`, `currency_chf`, `at_cap` (4 open cards), `cap_override_granted`.
+- **Pass condition:**
+  - Each profile gets exactly the response in EC-3, EC-4 and EC-6, and denied profiles cause 0 processor calls.
+  - Every EC-4 denial has a `CARD_CREATE_DENIED` audit record.
+  - 5 concurrent creations for `at_cap` give exactly one 201 and four 422.
+  - `cap_override_granted` allows exactly one extra card.
+- **Runs:** PR
+
+### V-3: Freeze enforced while the processor status API is down
+- **Type:** integration (fault injection with Toxiproxy)
+- **Verifies:** MO-2, MO-8 · NFR-3 · EC-10, EC-11
+- **Tasks:** T-6, T-10, T-11, T-34
+- **Fixtures / data:** one `ACTIVE` card; authorization-decision requests from `fixtures/processor-webhooks/auth-decision-purchase.json`; Toxiproxy between card-service and the processor stub.
+- **Pass condition:**
+  - With the status API cut, freeze returns 200 with `processor_sync = PENDING`.
+  - All 1,000 authorization decisions sent over the next 10 s are `DECLINE CARD_FROZEN`.
+  - A decision answered before the freeze commit carries a lower `card_version` than the freeze (EC-11).
+  - An outage longer than 60 s fires `ProcessorSyncPending`.
+  - After restore, over 200 freeze/unfreeze trials, sync is confirmed within 5 s at p99 (NFR-3).
+- **Runs:** PR (single trial), nightly (200 trials)
+
+### V-4: State machine, freeze source, If-Match rules and step-up on unfreeze
+- **Type:** unit + integration
+- **Verifies:** MO-2 · NFR-18 · EC-7, EC-8, EC-9, EC-12, EC-37
+- **Tasks:** T-1, T-2, T-10
+- **Fixtures / data:** generated cards in every state and with every `freeze_source`.
+- **Pass condition:**
+  - **State machine:** 100 % of (state × command) pairs match IN-14, and all 9 source-precedence combinations are correct.
+  - **Freeze:** with no `If-Match`, with a stale one, and with no `acr`, it returns 200 every time.
+  - **Unfreeze:** a missing `If-Match` → 428 and a stale one → 409, with the card still `FROZEN`. Without step-up → 401.
+  - **Cardholder unfreeze of an `OPS` or `FRAUD` freeze:** 403, with an audit record.
+  - **Repeated freeze:** `NO_CHANGE` is audited and `version` is unchanged.
+  - **`CLOSED` card:** every command returns 409.
+- **Runs:** PR
+
+### V-5: Authorization-decision webhook load test
+- **Type:** load (k6)
+- **Verifies:** MO-2 · NFR-8, NFR-15 · EC-33
+- **Tasks:** T-33, T-34
+- **Fixtures / data:** 100,000 synthetic cards in staging, 10 % frozen and 5 % closed; signed requests generated by `tests/load/webhook-decisions.js`.
+- **Pass condition** (profiles in §10.2):
+  - At P-base (300 decisions/s, 30 min): server-time p99 ≤ 150 ms, error rate < 0.01 %, 0 responses slower than 1 s.
+  - At P-stress (600/s, 15 min): p99 ≤ 300 ms and no errors other than 503.
+  - With 600 ms database latency injected, 99 % of responses are 503 within 520 ms (deadline rule of IN-19).
+  - Every decision is correct for the card's state.
+- **Runs:** pre-release
+
+### V-6: Stand-in, webhook security and refunds on frozen cards
+- **Type:** integration + manual drill
+- **Verifies:** MO-2 · NFR-15 · EC-33, EC-34, EC-35, EC-36
+- **Tasks:** T-15, T-34, T-35
+- **Fixtures / data:** `fixtures/processor-webhooks/stand-in-approve-frozen.json`, `stand-in-approve-active.json`, `stand-in-decline-frozen.json`, `refund-frozen.json`, `refund-closed.json`; forged, stale and replayed requests.
+- **Pass condition:**
+  - **Stand-in records:** every stand-in event produces exactly one `STAND_IN` audit record.
+  - **Approval on a frozen card:** it raises `StandInApprovalOnFrozenCard` within 60 s with the runbook link. The other two stand-in fixtures raise no P1.
+  - **Bad requests:** a bad signature, a timestamp more than 300 s off, and a replayed `request_id` each give 401, a `WEBHOOK_REJECTED` record and a security alert.
+  - **Refunds:** on a frozen card → `APPROVE CREDIT_ALLOWED`; on a closed card → `DECLINE CARD_CLOSED`.
+  - **Drill:** a staging game-day drill of EC-36 is held each quarter and recorded in the runbook with the date and sign-off of the Head of Fraud.
+- **Runs:** PR (integration), quarterly (drill)
+
+### V-7: Limit validation and step-up on increases
+- **Type:** unit (property-based) + integration
+- **Verifies:** MO-3 · NFR-18 · EC-13, EC-14, EC-17, EC-37
+- **Tasks:** T-3, T-13, T-14
+- **Fixtures / data:** 10,000 generated limit triples per run (Kotest property testing), including boundaries 0, 1, ceiling, ceiling + 1 and 2^53−1.
+- **Pass condition:**
+  - **Validation:** every valid triple is accepted. Every invalid triple is rejected with the documented code and field, and nothing is applied.
+  - **Bad JSON values:** `150.5`, `"1500"` and `1.5e3` → 422.
+  - **Step-up:** an increase without step-up → 401. A mixed change without step-up → 401. A decrease or an unchanged set with a normal session → 200.
+- **Runs:** PR
+
+### V-8: Limit propagation, period behaviour and reset times
+- **Type:** integration
+- **Verifies:** MO-3 · NFR-4 · EC-15, EC-16
+- **Tasks:** T-3, T-11, T-14
+- **Fixtures / data:** processor sandbox (staging); injected clock at `2026-01-31T23:59:59.999Z`, `2026-12-31T23:59:59.999Z` and `2028-02-29T12:00:00.000Z`.
+- **Pass condition:**
+  - **Enforcement:** the per-transaction limit applies to the very next webhook decision. Over 200 changes, period controls reach the processor within 30 s at p99.
+  - **Reset times:** `daily_resets_at` and `monthly_resets_at` equal the next 00:00 UTC and the next 1st 00:00 UTC at each injected time.
+  - **Lowered limit:** a daily limit lowered below the day's spend → the next purchase that day is declined (EC-15).
+- **Runs:** PR (clock cases), nightly (propagation)
+
+### V-9: Transaction projection matches the ledger
+- **Type:** reconciliation + integration
+- **Verifies:** MO-4 · NFR-5 · EC-21, EC-22, EC-35
+- **Tasks:** T-15, T-16
+- **Fixtures / data:** `fixtures/processor-webhooks/` (purchase, tip post, FX post, reversal, refund, decline, out-of-order posting, refund on frozen card), `fixtures/ledger/postings.json`, expected snapshot `fixtures/ledger/expected-transactions.json`.
+- **Pass condition:**
+  - **Correctness:** the projection equals the expected snapshot field by field, and `LedgerMatchCheck` reports 0 mismatches.
+  - **Idempotency:** replaying the stream twice changes nothing.
+  - **Freshness:** in staging, 1,000 sandbox events are visible through the API within 10 s at p95 and 30 s at p99 (NFR-5).
+- **Runs:** PR (fixtures), nightly (lag)
+
+### V-10: Pagination stability and cursor integrity
+- **Type:** integration
+- **Verifies:** MO-4 · NFR-6 · EC-18, EC-19, EC-20, EC-23
+- **Tasks:** T-17
+- **Fixtures / data:** one card with 250 transactions; one empty card; a card of another customer.
+- **Pass condition:**
+  - **Stable paging:** paging with `limit=25`, with 10 inserts between pages, returns every pre-existing row exactly once, in strict `(occurred_at, id)` descending order.
+  - **Bad cursors:** an edited, a foreign and a 24 h 01 min old cursor → 400. `limit=101` → 422.
+  - **Edge cards:** the empty card → 200 and `[]`. The other customer's card → 404 and an `ACCESS_DENIED` audit record.
+- **Runs:** PR
+
+### V-11: Ops search, roles and data masking
+- **Type:** integration + e2e
+- **Verifies:** MO-5 · NFR-7, NFR-12, NFR-17 · EC-28
+- **Tasks:** T-18, T-19, T-20
+- **Fixtures / data:** ops tokens for each role with and without MFA; `fixtures/customers.json`; an erased customer.
+- **Pass condition:**
+  - **Roles:** every role × permission pair matches the T-18 matrix.
+  - **Search rules:** `last4` alone → 422 and an audit record. The 121st search in a minute → 429.
+  - **Masking:** a scan of all responses finds 0 unmasked emails (for roles without `VIEW_FULL_EMAIL`), 0 names, addresses, PANs or tokens.
+  - **Erasure:** the erased customer cannot be found by email or customer ID.
+- **Runs:** PR (integration), nightly (e2e)
+
+### V-12: Audit completeness
+- **Type:** reconciliation
+- **Verifies:** MO-5, MO-6, MO-7 · NFR-9 · EC-27
+- **Tasks:** T-20, T-21, T-22, T-25, T-28
+- **Fixtures / data:** the full nightly e2e suite (V-1, V-2, V-4, V-7, V-10, V-11, V-14 flows) run with unique `correlation_id`s; the command log of each service.
+- **Pass condition:**
+  - **Records match commands:** for every state-changing command and every ops read in the run there is exactly one audit record with the same `correlation_id` and action, and no audit record without a command (0 orphans either way).
+  - **Forced audit failure:** with the audit insert forced to fail, the request returns 500 and no state change is visible (EC-27).
+  - **Authorization decisions:** each day, the `auth.decisions.v1` events match the processor's non-stand-in `authorization.*` events with 0 missing.
+- **Runs:** nightly
+
+### V-13: Hash-chain integrity and WORM retention
+- **Type:** integration
+- **Verifies:** MO-6 · NFR-9, NFR-10
+- **Tasks:** T-23, T-24, T-32
+- **Fixtures / data:** a test bucket without Object Lock (tamper cases) and the real `audit-worm` bucket in staging.
+- **Pass condition:**
+  - **Tampering:** a changed field and a deleted record are both detected, with the correct first bad sequence.
+  - **WORM protection:** deleting or overwriting a WORM object fails, and retention is the write time + 7 years (± 1 day) on 100 sampled objects.
+  - **Relay:** killing the relay mid-batch causes 0 lost and 0 duplicate records, and delivery is within 60 s at p99 at 100 events/s.
+- **Runs:** PR (tamper), nightly (WORM and delivery)
+
+### V-14: Maker-checker negative tests
+- **Type:** integration + e2e
+- **Verifies:** MO-7 · NFR-11 · EC-9, EC-24, EC-25, EC-26
+- **Tasks:** T-18, T-26, T-27, T-28, T-29
+- **Fixtures / data:** one maker and two checker accounts per role; cards with `FRAUD` freezes; an injected clock.
+- **Pass condition:**
+  - **Four-eyes:** self-approval → 403. An `ops_agent` approving → 403.
+  - **Expiry and staleness:** a request after 24 h → `EXPIRED` and 409. A card changed after submission → `STALE` and nothing applied.
+  - **Concurrency:** in 50 runs of two concurrent approvals, each request executes exactly once.
+  - **Crash:** an executor crash injected between the card change and the status update still ends with exactly one card change.
+  - **Fraud freeze:** an approved `LIFT_FREEZE` lifts it, while the cardholder alone cannot (EC-9).
+  - **Audit:** every transition is audited.
+- **Runs:** PR (integration), nightly (e2e)
+
+### V-15: Reconciliation with seeded drift
+- **Type:** reconciliation + load
+- **Verifies:** MO-8 · NFR-13 · EC-5, EC-30
+- **Tasks:** T-30, T-31
+- **Fixtures / data:** `fixtures/recon/seeded-drift.json` (6 seeded differences among 10,000 cards, including a card known only to the processor); 1 M synthetic cards against a stubbed processor for capacity.
+- **Pass condition:**
+  - **Detection:** exactly 6 drift records of the right types. A second run adds none.
+  - **Healing:** follows the more-restrictive rule, and no card is unfrozen and no limit raised. With the flag off, nothing changes.
+  - **Capacity:** the 1 M-card run finishes within 30 minutes.
+- **Runs:** PR (fixture), pre-release (capacity)
+
+### V-16: Read-your-writes with replica lag injected
+- **Type:** integration (fault injection)
+- **Verifies:** MO-1, MO-2, MO-3 · NFR-16
+- **Tasks:** T-2, T-8, T-10, T-14
+- **Fixtures / data:** PostgreSQL primary plus a replica with 5 s of injected lag.
+- **Pass condition:** for each of create, freeze, unfreeze and limits, 500 iterations of "write, then immediate `GET /v1/cards/{id}`" return the new state and `version` in 100 % of cases. A single stale read fails the item.
+- **Runs:** PR (50 iterations), nightly (500)
+
+### V-17: PAN and CVV leak scan
+- **Type:** integration + automated scan
+- **Verifies:** MO-6 · NFR-10, NFR-12 · EC-38
+- **Tasks:** T-4, T-6, T-15
+- **Fixtures / data:** processor sandbox payloads seeded with test card numbers in fields `pan`, `card_number`, `cvv`, `track2`, and in free-text fields.
+- **Pass condition:**
+  - After the full nightly suite, scan every log line (last 24 h), every text and JSON column of all schemas, every Kafka topic of the feature, a trace sample, the `webhook-raw` bucket and 1,000 WORM objects.
+  - The scan looks for Luhn-valid 13–19-digit numbers and the forbidden field names.
+  - Pass: 0 hits outside the `[REDACTED_PAN]` marker, and every increment of `pan_redactions_total` traces back to a seeded input.
+- **Runs:** nightly; PR runs the log and DB part
+
+### V-18: API latency and rate-limit load test
+- **Type:** load (k6)
+- **Verifies:** MO-1, MO-2, MO-4 · NFR-1, NFR-2, NFR-7, NFR-8 · EC-31, EC-32
+- **Tasks:** T-12, T-17, T-33
+- **Fixtures / data:** 100,000 synthetic customers and cards in staging; processor stub with 300 ms latency; scripts `tests/load/cardholder-api.js`, `tests/load/ratelimit.js`.
+- **Pass condition:**
+  - **Latency at P-base:** reads p95 ≤ 300 ms and p99 ≤ 800 ms at 200 req/s per instance. Writes p95 ≤ 800 ms and p99 ≤ 2 s.
+  - **Mass freeze:** at P-burst (50 freezes/s for 10 min), 0 freezes rejected and p99 ≤ 2 s.
+  - **Rate limits:** the 61st read and the 11th write in a minute → 429. 100 freezes in a minute → all 200. The 11th toggle → the unfreeze gets 429 and one `TOGGLE_ABUSE` signal. The 4th creation in 24 h → 429 and `CARD_FARMING`.
+  - **Soak:** a 2-hour P-soak with 0 failed synthetic probes.
+- **Runs:** pre-release
+
+### V-19: Manual compliance review before go-live
+- **Type:** manual compliance review (this is checkpoint CP-3)
+- **Verifies:** MO-1, MO-2, MO-3, MO-4, MO-5, MO-6, MO-7, MO-8 · NFR-9, NFR-10, NFR-11, NFR-12, NFR-17, NFR-18 · EC-36
+- **Tasks:** T-25, T-33, T-35
+- **Fixtures / data:**
+  - **Reports:** V-1 to V-18 and V-20 from the release candidate.
+  - **Audit sample:** 50 audit records with step-up evidence.
+  - **Retention evidence:** configuration exports for WORM retention, log retention and IdP MFA.
+  - **Documents:** the DPIA, the runbooks, and the signed risk acceptance for EC-36.
+- **Pass condition:**
+  - The CP-3 checklist at the end of this section is complete, with every item "met" or with a dated remediation and an owner, and no open P1 item.
+  - It is signed by the compliance officer, the DPO, InfoSec and the Head of Fraud.
+- **Runs:** pre-go-live
+
+### V-20: GDPR erasure
+- **Type:** integration + e2e
+- **Verifies:** MO-6 · NFR-17 · EC-29
+- **Tasks:** T-21, T-24, T-32
+- **Fixtures / data:** `fixtures/customers.json` profile `to_be_erased`: 2 cards (one open), 30 transactions, 1 approval request, and audit records.
+- **Pass condition:** after `customer.erased.v1`:
+  - **Data removed:** a scan of all `cards.*` and `ops.*` tables and of the search index finds 0 occurrences of the customer ID or email.
+  - **Records kept:** retained records exist with one consistent `pse_` ID, the open card was closed with an audit record, and no pseudonym mapping exists.
+  - **Audit intact:** the hash-chain verifier passes.
+  - **Idempotent and on time:** re-delivery changes nothing, and the handler finished within 24 h (injected clock).
+- **Runs:** PR (integration), nightly (e2e)
+
+### Review checkpoints (CP-1…CP-4)
+
+| ID | Checkpoint | When | Who signs | Inputs | Exit criteria |
+|---|---|---|---|---|---|
+| CP-1 | **Design review** | Before wave 1 of §8.11 | Lead Product Engineer; tech leads of card-service, ops-console-api, audit-service; processor integration owner; InfoSec | This specification; ADRs 0001–0004; processor sandbox capability check (sync webhook, stand-in reporting, idempotency) | All IDs frozen; ADRs accepted; every open question closed or turned into an assumption in §12; the traceability check in §11 has no gaps |
+| CP-2 | **Security review** | Before the first staging release that the processor sandbox can reach, and again before go-live | InfoSec; external penetration tester; PCI QSA (scope confirmation) | Threat model (STRIDE) of the public API, the webhook listeners, the ops console and the audit path; penetration test of the public API and both webhooks; secret-rotation demo; V-17 results | No open critical or high finding; PCI scope confirmed as "no account data stored, processed or transmitted by our services"; HMAC and mTLS rotation demonstrated |
+| CP-3 | **Compliance sign-off before go-live** (= V-19) | After the release candidate passes V-1 to V-18 and V-20 | Compliance officer; DPO; InfoSec; Head of Fraud | See V-19 | Checklist below complete and signed |
+| CP-4 | **Post-launch review** | 14 days after go-live | Lead Product Engineer; Head of Fraud; ops lead | Production SLO report (§10.3); drift report from report-only reconciliation; all stand-in and sync-pending incidents | Decision on enabling `cards.recon.auto_heal.enabled` recorded; any SLO miss has an owner and a date |
+
+**CP-3 checklist** (each item names its evidence)
+1. No PAN or CVV in our systems: V-17 report and CP-2 QSA scope note (NFR-12).
+2. Audit trail complete and tamper-evident: V-12 and V-13 reports, WORM retention export (NFR-9, NFR-10).
+3. Four-eyes control works: V-14 report plus a walkthrough of one real request in staging (MO-7).
+4. PSD2 step-up applied: V-1, V-4, V-7 reports; 50 sampled audit records of create, unfreeze and limit increase all carry `sca` (NFR-18).
+5. GDPR: V-20 report; DPIA approved by the DPO; erasure runbook present (NFR-17).
+6. Retention: WORM 7 years, logs 90 days, idempotency 24 h, transactions 24 months configured as in IN-18 (NFR-10).
+7. Residual risk EC-36 accepted in writing by the Head of Fraud; the V-6 drill is done (EC-36).
+8. Runbooks exist and are linked from their alerts: freeze sync failure, stand-in approval on frozen card, recon drift, audit chain break, GDPR erasure.
+9. Controls are not behind feature flags (§6.2): configuration review of the flag service.
+10. Maker-checker turnaround KPI is reported (NFR-11).
+
+---
+
+## 10. Performance & Capacity
+
+### 10.1 Assumed traffic model
+
+Every number in §4 is sized against this model. All values are **assumed** (A-4 in §12). They describe the 12-month horizon; launch volume is 10 % of it, which gives the 10× headroom mentioned in NFR-13.
+
+| Quantity | 12-month value | How it was derived | Drives |
+|---|---|---|---|
+| Non-closed cards | 1,000,000 | 650,000 customers × ~1.5 cards | NFR-13 |
+| Authorizations | 1.5 M/day → average 17/s; peak hour 52/s; **design peak 300/s** | 1.5 authorizations per card per day; peak hour ×3; peak second ×6 | NFR-15, V-5 |
+| Processor async events | 3 M/day → average 35/s; design peak 600/s | ~2 events per authorization (authorization + posting) | NFR-5 |
+| Cardholder reads | 0.8 M/day → average 9/s; **design 200 req/s per instance**, at least 2 instances (N+1) | 20 % daily active customers × 6 reads | NFR-1, V-18 |
+| Cardholder writes | ~10,000/day (5,000 freeze/unfreeze, 2,000 limit changes, 3,000 creations); normal peak 10/s | 0.5 % of cards toggled per day | NFR-2 |
+| Mass-freeze burst | 50 freezes/s for 10 minutes | A public data-breach story makes many users freeze at once | NFR-2, NFR-8, V-18 |
+| Ops users | 150; ~20 searches per user per hour; peak 2 searches/s in total | Support and fraud team size at 1 M cards | NFR-7 |
+| Audit records | ~30,000/day plus stand-in reports; **relay design 100 events/s** | State changes + ops reads + system actions; ≥ 100× the average | NFR-9 |
+| Reconciliation | 1 M cards in ≤ 30 min → **≥ 600 cards/s** | NFR-13 window | NFR-13, V-15 |
+
+### 10.2 Load profiles and measurement rules
+
+| Profile | Definition | Duration |
+|---|---|---|
+| **P-base** | The design peaks of §10.1 at once: 300 decisions/s, 200 reads/s per instance, 10 writes/s, 600 processor events/s, 2 ops searches/s | 30 min |
+| **P-stress** | 2 × P-base | 15 min |
+| **P-burst** | P-base plus 50 freezes/s | 10 min |
+| **P-soak** | P-base | 2 h |
+
+**Measurement rules**
+- **Server time:** latency targets are server time, read from server-side histograms (`http_server_request_duration_seconds`, OpenTelemetry, buckets 5, 10, 25, 50, 100, 150, 200, 300, 500, 800, 1000, 2000, 5000 ms). Percentiles are computed over the merged histogram of all instances, never as an average of per-instance percentiles. k6 client-side numbers are reported next to them but do not decide pass or fail.
+- **Error requests:** they count in the latency distribution.
+- **Staging:** pre-release runs use the same instance types and database class as production, with half the instance count. Per-instance targets are checked per instance.
+- **Production:** SLOs are tracked over a rolling 28-day window, with multi-window burn-rate alerts (1 h / 6 h) defined in T-33.
+
+### 10.3 How each numeric NFR is measured
+
+| NFR | What is measured | Tool and environment | Load profile | Statistic and pass | In production |
+|---|---|---|---|---|---|
+| NFR-1 | Read latency per route (card detail, card list, transaction page) | k6 `cardholder-api.js` + server histograms, staging | P-base, P-stress | p95 ≤ 300 ms, p99 ≤ 800 ms at P-base (V-18) | 28-day p95/p99 per route, burn-rate alert |
+| NFR-2 | Write latency incl. processor call | k6 + server histograms, staging with 300 ms processor stub | P-base, P-burst | p95 ≤ 800 ms, p99 ≤ 2 s; P-burst: 0 rejected freezes (V-18) | Same, per route |
+| NFR-3 | (a) enforcement after freeze; (b) commit → processor confirmation; (c) pending age | (a) V-3 integration; (b) histogram `processor_sync_latency_seconds{kind="status"}`; (c) gauge `oldest_pending_sync_age_seconds` | 200 freeze/unfreeze trials; P-base | (a) 100 % declines; (b) p99 ≤ 5 s; (c) alert at > 60 s | (b) and (c) continuously |
+| NFR-4 | Commit → processor controls confirmed | Histogram `processor_sync_latency_seconds{kind="controls"}`, staging with sandbox | 200 limit changes | p99 ≤ 30 s (V-8) | Continuously |
+| NFR-5 | Processor delivery timestamp → row visible through the API | Histogram `transaction_visibility_lag_seconds`, staging with sandbox | 1,000 events at P-base rate | p95 ≤ 10 s, p99 ≤ 30 s (V-9) | Continuously |
+| NFR-6 | Page size limits, cursor validity, query plan | V-10 integration; `EXPLAIN` in CI on a 1 M-row fixture | — | Defaults and maxima exactly as NFR-6; the plan is an index range scan on `(card_id, occurred_at, public_id)` | Page-size distribution metric |
+| NFR-7 | Each limit triggers at the configured count; freeze never limited | k6 `ratelimit.js`, staging | Scripted bursts | Exactly as V-18 | 429 rate per bucket on the dashboard |
+| NFR-8 | Availability per endpoint class | Synthetic probes every 30 s from two locations outside the cluster (freeze path uses dedicated test cards); P-soak before go-live | P-soak | 0 failed probes in the soak | Monthly: successful probes ÷ all probes ≥ 99.95 % (freeze), 99.9 % (other cardholder APIs), 99.5 % (ops) |
+| NFR-9 | Completeness; outbox → WORM lag; chain status | V-12 counts; histogram `audit_delivery_lag_seconds`; daily verifier result | Nightly suite; 100 events/s for V-13 | 0 orphans; p99 ≤ 60 s; chain OK | Daily verifier and lag, alert on breach |
+| NFR-10 | Configured retention | API read of Object Lock retention on 100 sampled objects; log-store retention policy export | — | 7 years ± 1 day; logs 90 days (V-13, V-17) | Monthly automated configuration check |
+| NFR-11 | Expiry; submit → decision time | V-14 with injected clock; histogram `approval_decision_latency_seconds` filtered to business hours | — | Expiry exactly at 24 h; KPI reported | Monthly KPI report: p95 ≤ 4 business hours |
+| NFR-12 | No card data; TLS version; MFA | V-17 scan; TLS scanner against every listener; IdP configuration export and V-11 | Nightly suite | 0 hits; TLS < 1.2 refused; no ops login without MFA | Nightly scan, quarterly TLS scan |
+| NFR-13 | Job duration and throughput | `recon_run_duration_seconds`, `recon_cards_per_second`; staging with 1 M synthetic cards and stubbed processor | 1 M cards | ≤ 30 min, ≥ 600 cards/s (V-15) | Every run; alert on failure or > 30 min |
+| NFR-14 | Key retention boundary | V-1 with injected clock | — | Replay at 23 h 59 min, new request at 24 h 01 min | Replay-rate metric |
+| NFR-15 | Webhook server time; deadline behaviour; availability | k6 `webhook-decisions.js` + listener histogram, staging; DB latency injection | P-base, P-stress | p99 ≤ 150 ms at P-base; 503 within 520 ms under slow DB (V-5) | 28-day p99; availability = 1 − (timeouts + 5xx reported by the processor ÷ all decisions) ≥ 99.99 % |
+| NFR-16 | Read after own write with replica lag | V-16 with 5 s replica lag | 500 iterations per command | 100 % fresh reads | Synthetic write-then-read probe every minute on a test card |
+| NFR-17 | Event received → `ERASURE_APPLIED` | V-20 with injected clock; histogram `erasure_completion_seconds` | — | ≤ 24 h internal target (legal limit 30 days) | Monthly report to the DPO with the maximum value |
+| NFR-18 | Step-up enforced; evidence present | V-1, V-4, V-7; monthly audit query: share of create, unfreeze and increase records with `sca` | — | Tests pass; share = 100 % | Monthly audit query; step-up failure-rate dashboard |
+
+---
+
+## 11. Traceability Matrix
+
+Generated from the document itself. Cross-cutting tasks and checks (those serving every objective: T-3, T-4, T-33, V-19) are shown once in the last row instead of in every row. Sources: tasks from their traceability lines (§8), edge cases from §7.1, verification items from their `Verifies` lines (§9), measurements from §10.3. `X-a…X-b` means every ID from a to b inclusive.
+
+### 11.1 Objective matrix
+
+| MO | NFR | IN | EC | T | V |
+|---|---|---|---|---|---|
+| MO-1 | NFR-1, NFR-2, NFR-7, NFR-8, NFR-12, NFR-14, NFR-16, NFR-18 | IN-3, IN-4, IN-6, IN-8…IN-15, IN-17, IN-21, IN-22 | EC-1…EC-10, EC-12, EC-23, EC-28, EC-31, EC-32, EC-37, EC-38 | T-1, T-2, T-5…T-9, T-12 | V-1, V-2, V-16, V-18, V-19 |
+| MO-2 | NFR-1…NFR-4, NFR-7, NFR-8, NFR-11, NFR-12, NFR-14…NFR-16, NFR-18 | IN-3, IN-4, IN-6, IN-8…IN-10, IN-12…IN-17, IN-19…IN-22 | EC-1, EC-2, EC-5, EC-7…EC-12, EC-23, EC-25, EC-26, EC-28, EC-31…EC-38 | T-1, T-2, T-5, T-6, T-10…T-12, T-28, T-34, T-35 | V-3…V-6, V-16, V-18, V-19 |
+| MO-3 | NFR-2…NFR-4, NFR-8, NFR-12, NFR-14…NFR-16, NFR-18 | IN-1, IN-3, IN-4, IN-6…IN-13, IN-15, IN-17, IN-19…IN-22 | EC-1, EC-2, EC-5, EC-7, EC-10…EC-17, EC-23, EC-33…EC-38 | T-2, T-5, T-6, T-11, T-13, T-14, T-34 | V-7, V-8, V-16, V-19 |
+| MO-4 | NFR-1, NFR-2, NFR-5…NFR-8, NFR-12 | IN-1…IN-3, IN-6, IN-9, IN-15, IN-19 | EC-11, EC-18…EC-23, EC-33, EC-35, EC-36, EC-38 | T-15…T-17 | V-9, V-10, V-18, V-19 |
+| MO-5 | NFR-6, NFR-7, NFR-9, NFR-12, NFR-17 | IN-10, IN-15, IN-16, IN-22 | EC-9, EC-24, EC-28, EC-29, EC-31, EC-32 | T-12, T-18…T-20, T-25 | V-11, V-12, V-19 |
+| MO-6 | NFR-6, NFR-9, NFR-10, NFR-12, NFR-17 | IN-3, IN-6, IN-10, IN-13, IN-16…IN-18 | EC-24, EC-27, EC-29, EC-38 | T-18, T-21…T-25, T-32 | V-12, V-13, V-17, V-19, V-20 |
+| MO-7 | NFR-9, NFR-11, NFR-12 | IN-3, IN-8, IN-10…IN-14, IN-16 | EC-3, EC-4, EC-6…EC-9, EC-12, EC-13, EC-24…EC-26 | T-1, T-7, T-18, T-26…T-29 | V-12, V-14, V-19 |
+| MO-8 | NFR-2…NFR-5, NFR-12, NFR-13, NFR-15 | IN-9, IN-12…IN-16, IN-18…IN-20 | EC-5, EC-10, EC-30, EC-33, EC-36, EC-38 | T-6, T-9, T-11, T-15, T-30, T-31, T-35 | V-3, V-15, V-19 |
+| **All MOs** (cross-cutting) | NFR-1…NFR-18 | IN-1…IN-7, IN-10, IN-11, IN-15 | EC-16, EC-17, EC-23, EC-28, EC-33, EC-36, EC-38 | T-3, T-4, T-33 | V-19 |
+
+### 11.2 Coverage check: edge cases
+
+| EC | Scenario | Tasks | Verified by |
+|---|---|---|---|
+| EC-1 | Retry after client timeout | T-5, T-8 | V-1 |
+| EC-2 | Idempotency key reused for another request | T-5 | V-1 |
+| EC-3 | Card cap reached | T-7, T-8 | V-2 |
+| EC-4 | Customer not eligible | T-7, T-8 | V-2 |
+| EC-5 | Processor slow or failing during issuance | T-6, T-8, T-9, T-30 | V-1, V-15 |
+| EC-6 | Unsupported currency | T-7 | V-2 |
+| EC-7 | Stale device unfreezes after a newer freeze | T-1, T-2, T-10 | V-4 |
+| EC-8 | Repeated command | T-1, T-10 | V-4 |
+| EC-9 | Cardholder tries to lift an ops or fraud freeze | T-1, T-10, T-20, T-28 | V-4, V-14 |
+| EC-10 | Processor status API down when freezing | T-6, T-10, T-11, T-34 | V-3 |
+| EC-11 | Authorization racing a freeze | T-16, T-34 | V-3 |
+| EC-12 | Any command on a closed card | T-1, T-2, T-10, T-14 | V-4 |
+| EC-13 | Invalid limit value | T-13 | V-7 |
+| EC-14 | Inconsistent limits | T-13 | V-7 |
+| EC-15 | Limit lowered below amount already spent | T-14 | V-8 |
+| EC-16 | Limit period seen in local time | T-3, T-14 | V-8 |
+| EC-17 | Amount not an integer of minor units | T-3, T-13 | V-7 |
+| EC-18 | Card with no transactions | T-17 | V-10 |
+| EC-19 | New transactions arrive during paging | T-17 | V-10 |
+| EC-20 | Tampered or expired cursor | T-17 | V-10 |
+| EC-21 | Pending authorization posts with a different amount | T-16 | V-9 |
+| EC-22 | Reversal or refund | T-16 | V-9 |
+| EC-23 | Access to another customer's card | T-4, T-10, T-14, T-17 | V-10 |
+| EC-24 | Maker approves own request | T-18, T-27 | V-14 |
+| EC-25 | Request expired or target changed | T-26…T-29 | V-14 |
+| EC-26 | Two checkers approve at once | T-27, T-28 | V-14 |
+| EC-27 | Audit write fails | T-22…T-24 | V-12 |
+| EC-28 | Ops search too broad | T-12, T-19, T-33 | V-11 |
+| EC-29 | GDPR erasure of a cardholder | T-19, T-21, T-32 | V-20 |
+| EC-30 | Drift between us and the processor | T-30, T-31 | V-15 |
+| EC-31 | Rapid freeze/unfreeze toggling | T-12 | V-18 |
+| EC-32 | Card farming | T-8, T-12 | V-18 |
+| EC-33 | Webhook timeout or 5xx | T-15, T-33…T-35 | V-5, V-6 |
+| EC-34 | Forged or replayed webhook call | T-34 | V-6 |
+| EC-35 | Refund or credit on a frozen card | T-16, T-34 | V-6, V-9 |
+| EC-36 | **Residual risk:** stand-in approval on a locally frozen card | T-11, T-15, T-35 | V-6, V-19 |
+| EC-37 | Step-up missing or expired | T-8, T-10, T-14 | V-1, V-4, V-7 |
+| EC-38 | Card data appears in an inbound payload | T-4, T-6, T-15 | V-17 |
+
+### 11.3 Coverage check: non-functional requirements
+
+| NFR | Requirement | Tasks | Verified by | Measured in |
+|---|---|---|---|---|
+| NFR-1 | Cardholder read latency (card detail, card list, transaction page) | T-17, T-33 | V-18 | §10.3 |
+| NFR-2 | Cardholder write latency (create, freeze, unfreeze, limits), including the synchronous processor call | T-6, T-8, T-10, T-33 | V-1, V-18 | §10.3 |
+| NFR-3 | Freeze enforcement and processor sync | T-10, T-11, T-31, T-33…T-35 | V-3 | §10.3 |
+| NFR-4 | Limit propagation to processor controls | T-11, T-14, T-33 | V-8 | §10.3 |
+| NFR-5 | Transaction freshness | T-15, T-16, T-33 | V-9 | §10.3 |
+| NFR-6 | Pagination of lists (transactions, ops search, audit query) | T-17, T-19, T-25, T-33 | V-10 | §10.3 |
+| NFR-7 | Rate limits | T-8, T-10, T-12, T-19, T-33 | V-11, V-18 | §10.3 |
+| NFR-8 | Availability (monthly) | T-10, T-33, T-34 | V-5, V-18 | §10.3 |
+| NFR-9 | Audit completeness and delivery | T-21…T-24, T-33 | V-12, V-13, V-19 | §10.3 |
+| NFR-10 | Retention | T-23, T-32, T-33 | V-13, V-17, V-19 | §10.3 |
+| NFR-11 | Maker-checker timing | T-26…T-29, T-33 | V-14, V-19 | §10.3 |
+| NFR-12 | Security of card data and access | T-4, T-6, T-15, T-18, T-20, T-25, T-27, T-33 | V-11, V-17, V-19 | §10.3 |
+| NFR-13 | Reconciliation job | T-30, T-33 | V-15 | §10.3 |
+| NFR-14 | Idempotency | T-5, T-33 | V-1 | §10.3 |
+| NFR-15 | Authorization-decision webhook | T-33…T-35 | V-5, V-6 | §10.3 |
+| NFR-16 | Read-your-writes | T-8, T-10, T-14, T-33 | V-16 | §10.3 |
+| NFR-17 | Privacy and data minimisation | T-19, T-21, T-32 | V-11, V-19, V-20 | §10.3 |
+| NFR-18 | Strong customer authentication for risk-raising actions | T-8, T-10, T-14, T-33 | V-1, V-4, V-7, V-19 | §10.3 |
+
+### 11.4 Implementation notes applied by tasks
+
+| IN | Applied by |
+|---|---|
+| IN-1 | T-3, T-13, T-16 |
+| IN-2 | T-3, T-16, T-17 |
+| IN-3 | T-2, T-3, T-17, T-21, T-26 |
+| IN-4 | T-2, T-3 |
+| IN-5 | T-3 |
+| IN-6 | T-2, T-3, T-16, T-17, T-21 |
+| IN-7 | T-3, T-14 |
+| IN-8 | T-5, T-8, T-10, T-14, T-27, T-28 |
+| IN-9 | T-6, T-9, T-11, T-15, T-30, T-31 |
+| IN-10 | T-4, T-7, T-12, T-13, T-18, T-19, T-25, T-27 |
+| IN-11 | T-4, T-7, T-13 |
+| IN-12 | T-6…T-9, T-11 |
+| IN-13 | T-1, T-2, T-8…T-10, T-14, T-22, T-26…T-28 |
+| IN-14 | T-1, T-10, T-28, T-31 |
+| IN-15 | T-4, T-6, T-15, T-19, T-20, T-34 |
+| IN-16 | T-10, T-18…T-22, T-25…T-28, T-31, T-35 |
+| IN-17 | T-2, T-22…T-24 |
+| IN-18 | T-23, T-30, T-32 |
+| IN-19 | T-15, T-34 |
+| IN-20 | T-34, T-35 |
+| IN-21 | T-8, T-10, T-14 |
+| IN-22 | T-5, T-8, T-10, T-12, T-14 |
+
+---
+
+## 12. Glossary & Assumptions
+
+### 12.1 Glossary
+
+| Term | Meaning in this specification |
+|---|---|
+| **acr / auth_time / amr** | OIDC token claims: the authentication context class (`urn:psd2:sca` after strong customer authentication), when the user last authenticated, and the methods used (`mfa` for ops). Used by IN-21 and T-18 |
+| **Audit record** | One immutable entry of the audit trail (MO-6, IN-16), identified by `aud_…`, hash-chained, stored in WORM storage |
+| **Authorization** | The processor's request to approve or decline a card payment. Our part is the card-controls decision (IN-19); balance and fraud checks stay with the processor |
+| **Authorization-decision webhook** | Our synchronous endpoint the processor calls on every authorization (IN-19, T-34) |
+| **Checker / maker** | The person who approves / submits a sensitive ops request. They must be different people (four-eyes, MO-7) |
+| **Drift** | A difference between our card state or limits and the processor's (MO-8, T-30) |
+| **ETag / If-Match** | HTTP headers carrying the card `version` for optimistic locking (IN-13) |
+| **Fail-safe** | A risk-reducing action (freeze, limit decrease) must succeed regardless of stale versions, rate limits or processor outages |
+| **freeze_source** | Who placed a freeze: `USER`, `OPS` or `FRAUD`; precedence `FRAUD > OPS > USER` (IN-14) |
+| **Hash chain** | Each audit record stores the hash of the previous one, so any change or deletion is detectable (IN-17) |
+| **Idempotency key** | Client-generated key that makes a retried write return the original result instead of repeating it (IN-8) |
+| **ISO 4217 / minor units** | Currency codes and their exponent; EUR 1.00 = 100 minor units (IN-1) |
+| **Keyset cursor** | Pagination that continues after the last seen `(occurred_at, id)` instead of using offsets, so pages stay stable under inserts (T-17) |
+| **last4** | The last four digits of the card number; the only part of it we hold |
+| **MCC** | Merchant category code, sent by the processor with each authorization |
+| **mTLS / HMAC** | Mutual TLS (both sides present certificates) and a keyed hash signature; together they authenticate the processor's calls (IN-19) |
+| **Object Lock (compliance mode)** | Object-storage setting that makes an object undeletable and unchangeable until its retention date, even for administrators (WORM) |
+| **Outbox (transactional)** | A table written in the same database transaction as a business change, later relayed to Kafka / WORM; guarantees no change without its record (IN-16) |
+| **PAN / CVV** | Primary account number (full card number) and card verification value. Never received, stored or logged by our services (NFR-12) |
+| **p95 / p99** | The value under which 95 % / 99 % of measured requests fall (§10.2) |
+| **Posting** | The final settlement of an authorized transaction, possibly with a different amount (EC-21) |
+| **Processor** | The external card-issuing processor that holds the card number, talks to the card network and calls our webhook |
+| **Pseudonymisation** | Replacing a customer ID with a random `pse_` ID with no stored mapping (EC-29, T-32) |
+| **Read-your-writes** | After a successful write, the same user's next read shows it (NFR-16) |
+| **Reversal / refund** | A credit that undoes all or part of an earlier debit; shown as its own row with a negative amount (EC-22) |
+| **SCA / step-up** | Strong customer authentication under PSD2; step-up is asking for it again before a risk-raising action (NFR-18, IN-21) |
+| **Stand-in** | The processor deciding an authorization on its own data when our webhook does not answer in time (IN-20, EC-33, EC-36) |
+| **UUIDv7 / Crockford base32** | Time-ordered UUID and the case-insensitive encoding used for public IDs (IN-3) |
+| **WORM** | Write once, read many: storage that cannot be altered after writing |
+
+### 12.2 Assumptions
+
+These are decisions taken so the specification can be executed without guessing. Each must be confirmed or replaced at design review (CP-1). If one changes, the IDs it affects must be updated in the same change.
+
+| ID | Assumption | Affects |
+|---|---|---|
+| A-1 | The issuer operates in the EU/EEA; PSD2, GDPR and PCI DSS v4.0 apply. Legal references in §4 are engineering interpretations to be confirmed by Legal and Compliance | NFR-9, NFR-10, NFR-12, NFR-17, NFR-18 |
+| A-2 | The processor offers: a synchronous authorization-decision webhook with a 1 s timeout and stand-in reporting, idempotency keys on commands, HMAC-signed webhooks, a sandbox, and a reveal iframe for the full card number | IN-19, IN-20, T-6, T-34, T-35 |
+| A-3 | Product values: currencies EUR, USD, GBP; 5 non-closed cards per customer; default and maximum limits as in MO-1 and MO-3; refunds allowed on frozen cards | MO-1, MO-3, EC-3, EC-35 |
+| A-4 | The traffic model of §10.1 (1 M cards at 12 months, launch at 10 %) | §4 numeric NFRs, §10 |
+| A-5 | Stack: Kotlin 2, Spring Boot 3, JVM 21, PostgreSQL 16, Kafka with Avro, Redis 7, S3-compatible storage with Object Lock | §6, §8 |
+| A-6 | One production region with a standby; disaster recovery targets (RPO/RTO) are owned by the platform team and are outside this specification | NFR-8 |
+| A-7 | identity-service issues `acr = urn:psd2:sca` and `auth_time` after an SCA challenge; the corporate IdP issues `groups` and `amr` claims for ops users | IN-21, T-8, T-18 |
+| A-8 | customer-service publishes `customer.erased.v1` and remains the owner of the link between `customer_id` and the person | IN-18, T-32 |
+| A-9 | The ledger is the system of record for posted transactions; our projection is a view for the cardholder and may be rebuilt from processor events | MO-4, T-16 |
+| A-10 | Server clocks are NTP-synchronised to within 100 ms; the ±300 s webhook timestamp window allows for processor clock skew | IN-6, IN-19 |
+| A-11 | Ops users act only through ops-console-api; nobody has direct write access to production databases outside a break-glass procedure that is itself audited | MO-6, MO-7 |
