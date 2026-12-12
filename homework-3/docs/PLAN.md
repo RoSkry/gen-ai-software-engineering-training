@@ -62,7 +62,7 @@ Rules:
 
 ---
 
-## 4. Edge cases and failure modes (draft, 34)
+## 4. Edge cases and failure modes (draft, 38)
 
 Grouped. Each will become an `EC-n` row with expected behavior and audit implication.
 
@@ -75,7 +75,7 @@ Grouped. Each will become an `EC-n` row with expected behavior and audit implica
 6. The currency is unsupported for the customer's account → 422 with a field error.
 
 **Freeze / unfreeze (MO-2)**
-7. Freeze and unfreeze arrive concurrently → serialized by optimistic version (`If-Match`). The loser gets 409 `VERSION_CONFLICT`, and the final state matches the last committed command.
+7. A stale unfreeze arrives after a newer freeze (queued offline, slow network, second device) → **freeze never needs `If-Match` and always succeeds; unfreeze requires `If-Match`** because it loosens a control. Missing → 428 `PRECONDITION_REQUIRED`, stale → 409 `VERSION_CONFLICT`, and the card stays frozen. All card commands take a row lock and commit in order.
 8. Freezing an already frozen card → 200 with the state unchanged (idempotent no-op). The no-op is audited with `result=NO_CHANGE`.
 9. The cardholder tries to unfreeze an OPS/FRAUD freeze → 403 `FREEZE_NOT_USER_OWNED`. The attempt is audited.
 10. The processor status API is down when a freeze is requested → the freeze is committed locally (`FROZEN`, `processor_sync = PENDING`) and the status sync is retried with backoff. The user gets 200 "frozen". The freeze is still enforced, because the processor calls our authorization-decision webhook on every authorization and the webhook reads the committed local state and declines (`CARD_FROZEN`). A sync still pending after 60 s raises an alert.
@@ -107,14 +107,18 @@ Grouped. Each will become an `EC-n` row with expected behavior and audit implica
 
 **Consistency, abuse (MO-8, cross-cutting)**
 30. Reconciliation finds the processor `ACTIVE` while we have `FROZEN` → the processor is re-frozen (most restrictive wins), a drift record is created, and ops is alerted.
-31. Rapid freeze/unfreeze toggling (more than 10 per 10 minutes on one card) → rate-limited with 429, and a fraud signal event is emitted.
+31. Rapid freeze/unfreeze toggling (more than 10 per 10 minutes on one card) → the extra **unfreeze** gets 429 and a fraud signal event is emitted. A freeze is never rate-limited (fail-safe).
 32. Rapid card create/close cycling (card farming) → the creation rate limit applies, and a fraud signal is emitted.
 33. The authorization-decision webhook times out (> 1 s) or returns 5xx → the processor applies **stand-in**: it decides using the processor-side status and controls last synced from us. Residual risk: a freeze whose sync is still pending AND a webhook outage at the same time lets an authorization through. This is bounded by NFR-15 availability and the 60 s sync-pending alert, and documented as a risk the business accepts. Each stand-in decision is reported in the processor's `authorization.*` event and audited as `STAND_IN`.
 34. A webhook call arrives with a bad signature, a stale timestamp (> 5 min) or a replayed request ID → it is rejected with 401 and no decision is made (the processor then applies stand-in). The rejection is audited and alerted as a possible spoofing attempt.
+35. A refund or credit authorization arrives on a `FROZEN` card → the webhook approves it (`CREDIT_ALLOWED`) so the customer is never denied their money; the card stays frozen. A `CLOSED` card still declines.
+36. **Residual risk:** a freeze is committed locally (`processor_sync = PENDING`) while the webhook is unavailable → the processor's stand-in may approve a purchase on a locally frozen card. Required: P1 alert `StandInApprovalOnFrozenCard`, runbook `docs/runbooks/stand-in-approval-on-frozen-card.md`, fraud review of every such approval, accepted risk owned by the Head of Fraud.
+37. Step-up (PSD2 SCA) is missing or expired on create, unfreeze or a limit increase → 401 `STEP_UP_REQUIRED`, retry with the same `Idempotency-Key`. Freeze and limit decreases never ask for step-up.
+38. A card number (`pan`, `card_number`, `cvv`…) appears in an inbound processor payload, or a Luhn-valid number in a log line → the field is dropped or redacted and a security alert is raised.
 
 ---
 
-## 5. NFR targets (all labelled "assumed target" in the spec)
+## 5. NFR targets (labelled "assumed target" or "regulatory" in the spec)
 
 | ID | Target | Reason (one line) |
 |---|---|---|
@@ -124,7 +128,7 @@ Grouped. Each will become an `EC-n` row with expected behavior and audit implica
 | NFR-4 | Limit propagation to the processor ≤ 30 s p99 | Less urgent than freeze, but the user expects a "now" effect |
 | NFR-5 | Transaction read-after-processor-event lag ≤ 10 s p95 | Users check the app right after paying at a till |
 | NFR-6 | Pagination: cursor-based, default 25, max 100 items per page, newest first | Fits a mobile screen and bounds DB cost per call |
-| NFR-7 | Rate limits per cardholder: 60 reads/min, 10 writes/min, 3 card creations/24 h; ops: 120 searches/min per user. 429 with `Retry-After` | Stops abuse and enumeration with no effect on normal use |
+| NFR-7 | Rate limits per cardholder: 60 reads/min, 10 writes/min, 3 card creations/24 h, 10 freeze/unfreeze toggles per card per 10 min (only unfreeze is rejected); ops: 120 searches/min per user. 429 with `Retry-After`. **Freeze is exempt from every rate limit** | Stops abuse and enumeration with no effect on normal use |
 | NFR-8 | Availability: freeze path 99.95 %/month, other cardholder APIs 99.9 %, ops console 99.5 % (business hours priority) | Freeze is a security control and needs higher availability; the ops tool is internal |
 | NFR-9 | Audit: 100 % of state changes have an audit record committed atomically with the change (outbox). Delivery to the WORM store ≤ 60 s p99, zero loss, hash-chain verified daily | Regulators expect complete, tamper-evident trails. Atomicity beats "best effort" |
 | NFR-10 | Audit retention 7 years in WORM storage; app logs 90 days, PAN-free | Typical EU/UK financial record-keeping horizon. PCI DSS log retention is ≥ 1 year |
@@ -134,6 +138,12 @@ Grouped. Each will become an `EC-n` row with expected behavior and audit implica
 | NFR-14 | Idempotency keys retained 24 h | Covers mobile retry windows and offline queues |
 | NFR-15 | Authorization-decision webhook: p99 ≤ 150 ms server time; the processor's timeout is 1 s, after which stand-in applies. Availability 99.99 %/month. It reads card state from the primary DB only (no cache, no replica) | Card networks give the issuer ~2 s end to end; the processor needs most of that. 99.99 % keeps the stand-in residual risk (EC-33) small |
 | NFR-16 | Read-your-writes: after a 200 on create, freeze, unfreeze or limits, the same user's `GET /cards/{id}` returns the new state and `version` at once (served from the primary, never a replica or stale cache) | A user who has just frozen a card and sees "active" will panic, retry or call support. Consistency of one's own writes is part of trust in a security control |
+| NFR-17 | Privacy & data minimisation: only the personal data each purpose needs; audit records hold IDs, not names; erasure completed ≤ 30 days by pseudonymisation, keeping records under legal retention (EC-29). *Regulatory:* GDPR Art. 5(1)(c), 12(3), 17(3)(b) | Erasure and legal record-keeping conflict; pseudonymisation satisfies both |
+| NFR-18 | PSD2 step-up (SCA): card creation, unfreeze and limit increases need an SCA-verified session (step-up valid 5 min); freeze and limit decreases need only a normal session. *Regulatory:* PSD2 Art. 97(1)(c) | Actions that raise what a stolen session could spend need step-up; risk-reducing actions must never be slowed down |
+
+**Coverage rules for NFR-17/18 (binding for later steps):**
+- NFR-18 MUST be covered by acceptance criteria in **T-8** (card creation), **T-10** (unfreeze only; freeze stays without step-up) and **T-14** (limit increases only; decreases stay without step-up).
+- NFR-17 is covered by **T-32** (GDPR erasure) and verified by **V-20**. V-20 MUST also be referenced in the "Verified by" line of at least one MO in `specification.md` (it is not yet).
 
 ---
 
@@ -163,30 +173,30 @@ The homework deliverables themselves (`specification.md`, etc.) are separate fro
 
 ---
 
-## 7. Low-level task outline (34 tasks)
+## 7. Low-level task outline (35 tasks)
 
 **Foundation (serves all MOs)**
 - T-1 Card domain model & state machine (`PENDING_ISSUE → ACTIVE ⇄ FROZEN → CLOSED`, freeze_source) · MO-1/2/7
 - T-2 DB migrations for cards, limits, state history, with optimistic `version` · MO-1/2/3
 - T-3 Money & ID value types (minor units + ISO 4217, prefixed UUIDv7 IDs, UTC instant) · all
-- T-4 Error envelope & error-code catalog · all
+- T-4 Error envelope, error-code catalog & PAN-safe log redaction (`libs/errors`, `libs/log-redaction`) · all · EC-23, EC-38
 - T-5 Idempotency middleware (key + request hash, 24 h, replay response) · MO-1/2/3
 - T-6 Processor client with timeouts, retries, circuit breaker, idempotency header · MO-1/2/3/8
 
 **MO-1 Creation**
 - T-7 Eligibility check against customer-service (KYC, account status, card cap)
-- T-8 `POST /cards` handler (PENDING_ISSUE → processor → ACTIVE)
+- T-8 `POST /cards` handler (PENDING_ISSUE → processor → ACTIVE) · NFR-18 step-up in acceptance criteria
 - T-9 Pending-issue resolver worker (EC-5)
 
-**MO-2 Freeze/unfreeze**
-- T-10 `POST /cards/{id}/freeze` and `/unfreeze` with freeze_source rules
+**MO-2 Freeze/unfreeze** (T-34 and T-35 are listed here in the spec; T-34 also serves MO-3)
+- T-10 `POST /cards/{id}/freeze` and `/unfreeze` with freeze_source rules · NFR-18 step-up on unfreeze only
 - T-11 Processor status sync with `processor_sync = PENDING` retry/backoff and the 60 s alert (no local auth fallback here; enforcement is T-34)
-- T-12 Freeze toggle rate limit + fraud signal event
+- T-12 Redis rate limiter (`libs/rate-limit`) with per-route policies, the freeze exemption, the unfreeze toggle limit and fraud signal events (EC-31, EC-32)
 
 **MO-3 Limits**
 - T-13 Limit validation rules (ceiling, consistency, integer minor units)
-- T-14 `PUT /cards/{id}/limits` + processor controls sync; response includes `daily_resets_at` / `monthly_resets_at` (EC-16)
-- T-34 Authorization-decision webhook `POST /internal/processor/auth-decisions`: HMAC + timestamp + replay check, primary-DB read of state and per-transaction limit, decision + reason code, p99 ≤ 150 ms, every decision audited asynchronously via the outbox so auditing never blocks the decision path · MO-2/3 · NFR-3/15 · EC-10/11/33/34
+- T-14 `PUT /cards/{id}/limits` + processor controls sync; response includes `daily_resets_at` / `monthly_resets_at` (EC-16) · NFR-18 step-up on increases only
+- T-34 (MO-2/3) Authorization-decision webhook `POST /internal/processor/auth-decisions`: HMAC + timestamp + replay check, primary-DB read of state and per-transaction limit, decision + reason code, p99 ≤ 150 ms, every decision audited asynchronously via the outbox so auditing never blocks the decision path · MO-2/3 · NFR-3/15 · EC-10/11/33/34
 
 **MO-4 Transactions**
 - T-15 Processor webhook ingestion (signature check, dedupe by event ID)
@@ -216,12 +226,39 @@ The homework deliverables themselves (`specification.md`, etc.) are separate fro
 - T-31 Auto-heal toward the most restrictive state + ops alert
 
 **Cross-cutting verification & ops**
-- T-32 GDPR erasure handler (pseudonymize, keep regulated records)
-- T-33 Observability: SLO metrics, dashboards, alerts for NFR-1…NFR-16, and k6 load scripts
+- T-32 GDPR erasure handler (pseudonymize, keep regulated records) · NFR-17 · EC-29 · verified by V-20
+- T-33 Observability: SLO metrics, dashboards, alerts for NFR-1…NFR-16 and NFR-18 (step-up failure rate), and k6 load scripts
 
-Each task in the spec will use an extended template: *Prompt · Files to CREATE/UPDATE · Functions · Details · Serves/Applies/Covers/Verified-by · Acceptance criteria (checkboxes)*. **Every task (all 34) ends with checkbox acceptance criteria** (typically 3–6 checkable items, each naming the EC, NFR or V it proves where applicable).
+Each task in the spec will use an extended template: *Prompt · Files to CREATE/UPDATE · Functions · Details · Serves/Applies/Covers/Verified-by · Acceptance criteria (checkboxes)*. - T-35 Stand-in monitor: detect stand-in approvals on locally frozen cards, P1 alert `StandInApprovalOnFrozenCard` and runbook `docs/runbooks/stand-in-approval-on-frozen-card.md` · MO-2/8 · EC-36
 
-**Verification items (V-n, ~18)** will cover per-MO e2e checks, a freeze-enforcement test (commit a freeze with the processor status API stubbed down → the next webhook decision is a decline), a webhook latency load test (NFR-15) and a stand-in fault-injection test (EC-33), a **read-your-writes test** (NFR-16: for each of create/freeze/unfreeze/limits, a GET right after the 200 returns the new state and `version`, run with replica lag injected to prove the read goes to the primary), a reset-time test (EC-16: `daily_resets_at` correct across UTC midnight and month end), limits property-based tests, pagination stability test, audit completeness check (count of commands = count of audit records per correlation ID), hash-chain tamper test, maker-checker negative tests, reconciliation fixture with seeded drift, PAN-leak log scan, and a manual compliance review checkpoint before go-live.
+**Every task (all 35) ends with checkbox acceptance criteria** (typically 3–6 checkable items, each naming the EC, NFR or V it proves where applicable).
+
+**Verification items: fixed numbering V-1…V-20** (the MO "Verified by" lines in `specification.md` already use these IDs; §9 Verification must define them with exactly these numbers):
+
+| V | Check | Main targets |
+|---|---|---|
+| V-1 | Card creation end to end + idempotent retry + step-up | MO-1, NFR-18, EC-1/2/5/37 |
+| V-2 | Eligibility and 5-card cap | MO-1, EC-3/4/6 |
+| V-3 | Freeze enforced while the processor status API is stubbed down | MO-2, NFR-3, EC-10 |
+| V-4 | Freeze state machine, `freeze_source`, If-Match rules (freeze never, unfreeze always), step-up on unfreeze only | MO-2, NFR-18, EC-7/8/9/12/37 |
+| V-5 | Authorization-decision webhook load test | NFR-15 |
+| V-6 | Webhook stand-in fault injection, signature/replay checks, refund on frozen card, stand-in alert drill | EC-33/34/35/36 |
+| V-7 | Limits validation (property-based) + step-up on increases only | MO-3, NFR-18, EC-13/14/17/37 |
+| V-8 | Limit propagation + reset-time test | NFR-4, EC-15/16 |
+| V-9 | Transaction projection matches the ledger | MO-4, NFR-5, EC-21/22 |
+| V-10 | Pagination stability + tampered cursor | NFR-6, EC-18/19/20 |
+| V-11 | Ops search: roles, masking, minimum criteria | MO-5, EC-28 |
+| V-12 | Audit completeness check (commands = audit records per correlation ID) | MO-6, NFR-9, EC-27 |
+| V-13 | Hash-chain tamper test | MO-6, NFR-9 |
+| V-14 | Maker-checker negative tests | MO-7, NFR-11, EC-24/25/26 |
+| V-15 | Reconciliation with seeded drift | MO-8, NFR-13, EC-30 |
+| V-16 | Read-your-writes with replica lag injected | NFR-16 |
+| V-17 | PAN/CVV leak scan of logs, DB, events, traces | NFR-12, EC-38 |
+| V-18 | Latency and rate-limit load test | NFR-1/2/7/8, EC-31/32 |
+| V-19 | Manual compliance review checkpoint before go-live | all MOs |
+| V-20 | GDPR erasure test (pseudonymised, retained records intact) | NFR-17, EC-29, T-32 |
+
+The checks in V-1…V-20 above cover per-MO e2e checks, a freeze-enforcement test (commit a freeze with the processor status API stubbed down → the next webhook decision is a decline), a webhook latency load test (NFR-15) and a stand-in fault-injection test (EC-33), a **read-your-writes test** (NFR-16: for each of create/freeze/unfreeze/limits, a GET right after the 200 returns the new state and `version`, run with replica lag injected to prove the read goes to the primary), a reset-time test (EC-16: `daily_resets_at` correct across UTC midnight and month end), limits property-based tests, pagination stability test, audit completeness check (count of commands = count of audit records per correlation ID), hash-chain tamper test, maker-checker negative tests, reconciliation fixture with seeded drift, PAN-leak log scan, and a manual compliance review checkpoint before go-live.
 
 ---
 
@@ -234,20 +271,21 @@ Each task in the spec will use an extended template: *Prompt · Files to CREATE/
 | Idempotency (key + body hash, 24 h, replay) | IN | NFR-14, T-5, EC-1/2/8, agents.md |
 | Money format (integer minor units + ISO 4217; no floats; banker's rounding only at display) | IN | T-3, T-13, EC-17, CLAUDE.md |
 | Maker-checker / four-eyes | MO-7 | NFR-11, T-26…T-29, EC-24/25/26 |
-| GDPR (minimization, pseudonymization, erasure vs legal retention, purpose limitation in ops search) | NFR (privacy) | IN, T-32, EC-29 |
+| GDPR (minimization, pseudonymization, erasure vs legal retention, purpose limitation in ops search) | NFR-17 | IN, T-32, EC-29, V-20 |
+| PSD2 strong customer authentication (step-up for risk-raising actions) | NFR-18 | T-8, T-10 (unfreeze), T-14 (increases) acceptance criteria |
 | UTC time (ISO 8601 `Z`, periods computed in UTC, server clock only) | IN | EC-16, T-3 |
 | Error semantics (envelope, stable codes, 404-not-403 for others' resources, 409 vs 422 rules, no internal detail leak) | IN | T-4, EC table, agents.md |
 | Least privilege / RBAC / MFA for ops | NFR-12 | T-18, MO-5 |
 | Optimistic concurrency (`version`, `If-Match`) | IN | EC-7/26, T-2 |
-| Fail-safe to the more restrictive state | IN | EC-10/30, T-11/T-31 |
-| Issuer-side authorization controls (synchronous decision webhook, signed, with defined stand-in) | MO-2 + NFR-15 | Beginning context, IN, T-34, EC-33/34 |
+| Fail-safe to the more restrictive state (freeze never needs `If-Match` and is never rate-limited; unfreeze needs the current version) | IN-13 | NFR-7, EC-7/10/30/31/36, T-10/T-11/T-12/T-31/T-35 |
+| Issuer-side authorization controls (synchronous decision webhook, signed, with defined stand-in; credits always approved) | MO-2 + NFR-15 | Beginning context, IN-19/20, T-34, T-35, EC-33…36 |
 | Read-your-writes consistency for security actions | NFR-16 | IN (primary reads for the card resource), V (lag-injected test) |
 
 ---
 
 ## 9. Structure of the supporting files
 
-**`homework-3/specification.md`**: 1 Title & instruction line · 2 High-level objective + scope sentence · 3 Stakeholders · 4 Mid-level objectives (MO table) · 5 Non-functional & policy (NFR table, "assumed target" + reason) · 6 Implementation notes (IN list grouped: data handling, money/IDs/time, idempotency, error semantics, concurrency, security) · 7 Context: beginning / ending · 8 Edge cases & failure modes (EC table) · 9 Low-level tasks (T-1…T-34, grouped by MO) · 10 Verification (V table + review checkpoints) · 11 Traceability matrix + coverage check · 12 Glossary & assumptions.
+**`homework-3/specification.md`**: Header (title, instruction line, version) · 1 High-level objective + scope sentence · 2 Stakeholders · 3 Mid-level objectives (MO-1…MO-8) · 4 Non-functional & policy (NFR table: assumed / regulatory) · 5 Implementation notes (IN-1…IN-22, grouped) · 6 Context: beginning / ending · 7 Edge cases & failure modes (EC table + key-flow narratives) · 8 Low-level tasks (T-1…T-35, grouped by MO) · 9 Verification (V-1…V-20 + review checkpoints) · 10 Traceability matrix + coverage check · 11 Glossary & assumptions.
 
 **`homework-3/agents.md`** (agent guidelines, tool-agnostic):
 1 Purpose & how to use the spec (read order, ID references in commits/PRs) · 2 Tech stack assumptions · 3 Domain rules (card states, freeze_source, limits, maker-checker) · 4 Hard "never" rules (PAN/CVV, floats for money, local time, bypassing audit, self-approval, logging PII) · 5 Always rules (idempotent writes, outbox audit, version checks, most-restrictive fail-safe) · 6 Code style & naming · 7 Error handling & codes · 8 Testing & verification expectations (which V a task must satisfy, fixtures, no orphan EC/NFR) · 9 How to treat edge cases (look up EC-n, ask when uncovered, never invent limits) · 10 Security & compliance checklist before PR · 11 When to stop and ask a human.
@@ -267,5 +305,5 @@ Project one-liner + pointer to spec/agents.md/PLAN · Layout · Naming (IDs, fil
 
 ## Verification of this step
 - `homework-3/docs/PLAN.md` exists and contains §1–§9.
-- Checklist: 8 MOs (6–8 ✓), 34 ECs (≥ 20 ✓), 16 NFRs each with a number + reason, 34 tasks (25–35 ✓), all with checkbox acceptance criteria, ID scheme + matrix described, practices mapped to layers, file structures defined.
+- Checklist: 8 MOs (6–8 ✓), 38 ECs (≥ 20 ✓), 18 NFRs each with a number + reason, 20 V items, 35 tasks (25–35 ✓), all with checkbox acceptance criteria, ID scheme + matrix described, practices mapped to layers, file structures defined.
 - `git status` shows only that one new file.
