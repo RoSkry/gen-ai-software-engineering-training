@@ -1,0 +1,8 @@
+# Test fixtures are byte-exact test data (e.g. RFC 4180 CRLF CSV with LF inside quoted cells).
+# Never let core.autocrlf rewrite their line endings.
+tests/fixtures/* -text
+
+# Demo scripts: bash fails on CRLF ("\r: command not found"), and cmd can mishandle labels and
+# goto in LF-only batch files. Pin both, whatever core.autocrlf says.
+demo/*.sh text eol=lf
+demo/*.bat text eol=crlf

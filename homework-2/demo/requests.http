@@ -1,0 +1,174 @@
+# Support Tickets: request walkthrough for the VS Code "REST Client" extension (humao.rest-client).
+#
+# Start the app first (npm start, demo\run.bat on Windows, or bash demo/run.sh), open this file, and click
+# "Send Request" above each request, from top to bottom. Requests with "# @name" are referenced by
+# the ones below them (the ticket ids), so run those in order.
+# The "# expect" line under each title is the status code the request should return.
+# File paths after "<" are relative to this file. The imports send the file as a raw request body,
+# which the API accepts; demo.sh and the UI use multipart/form-data with the field "file".
+
+@baseUrl = http://localhost:3000
+
+### Health
+# expect: 200
+GET {{baseUrl}}/health
+
+### Create a ticket (plain, not classified)
+# expect: 201
+# @name createPlain
+POST {{baseUrl}}/tickets
+Content-Type: application/json
+
+{
+  "customer_id": "C-2001",
+  "customer_email": "dana@example.com",
+  "customer_name": "Dana Whitfield",
+  "subject": "Invoice shows the wrong amount",
+  "description": "The invoice for November charges me twice for the same subscription.",
+  "tags": ["billing"],
+  "metadata": { "source": "email" }
+}
+
+### Create a ticket and classify it on creation (priority set by hand, so it is protected)
+# expect: 201
+# @name createClassified
+POST {{baseUrl}}/tickets?auto_classify=true
+Content-Type: application/json
+
+{
+  "customer_id": "C-2002",
+  "customer_email": "ana@example.com",
+  "customer_name": "Ana Ruiz",
+  "subject": "Cannot log in after password reset",
+  "description": "I reset my password yesterday but the login page keeps rejecting it with an error.",
+  "priority": "high",
+  "tags": ["login", "2fa"],
+  "metadata": { "source": "web_form", "browser": "Chrome 120", "device_type": "desktop" }
+}
+
+### Create a ticket with an invalid body (every field error is returned at once)
+# expect: 400
+POST {{baseUrl}}/tickets
+Content-Type: application/json
+
+{
+  "customer_email": "nope",
+  "subject": "",
+  "tags": []
+}
+
+### Import sample_tickets.csv (50 tickets)
+# expect: 201
+POST {{baseUrl}}/tickets/import
+Content-Type: text/csv
+
+< ../tests/fixtures/sample_tickets.csv
+
+### Import sample_tickets.json (20 tickets)
+# expect: 201
+POST {{baseUrl}}/tickets/import
+Content-Type: application/json
+
+< ../tests/fixtures/sample_tickets.json
+
+### Import sample_tickets.xml (30 tickets)
+# expect: 201
+POST {{baseUrl}}/tickets/import
+Content-Type: application/xml
+
+< ../tests/fixtures/sample_tickets.xml
+
+### List all tickets (newest first, X-Total-Count header)
+# expect: 200
+GET {{baseUrl}}/tickets
+
+### Filter by category and priority (AND)
+# expect: 200
+GET {{baseUrl}}/tickets?category=billing_question&priority=medium
+
+### Filter by status and text, first 5 results
+# expect: 200
+GET {{baseUrl}}/tickets?status=new&q=login&limit=5
+
+### Filter by tag (case-insensitive)
+# expect: 200
+GET {{baseUrl}}/tickets?tag=billing
+
+### Filter with an invalid enum value
+# expect: 400
+GET {{baseUrl}}/tickets?priority=critical
+
+### Get one ticket
+# expect: 200
+GET {{baseUrl}}/tickets/{{createPlain.response.body.$.id}}
+
+### Update a ticket (partial: status and assignee)
+# expect: 200
+PUT {{baseUrl}}/tickets/{{createPlain.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "status": "resolved",
+  "assigned_to": "agent-7"
+}
+
+### Update with an unknown field
+# expect: 400
+PUT {{baseUrl}}/tickets/{{createPlain.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "foo": 1
+}
+
+### Auto-classify WITHOUT force: the manual priority is kept (applied is false)
+# expect: 200
+POST {{baseUrl}}/tickets/{{createClassified.response.body.$.id}}/auto-classify
+
+### Auto-classify WITH force: every field follows the classifier and the override is cleared
+# expect: 200
+POST {{baseUrl}}/tickets/{{createClassified.response.body.$.id}}/auto-classify?force=true
+
+### Classification and its full decision history
+# expect: 200
+GET {{baseUrl}}/tickets/{{createClassified.response.body.$.id}}/classifications
+
+### Delete a ticket
+# expect: 204
+DELETE {{baseUrl}}/tickets/{{createPlain.response.body.$.id}}
+
+### Get the deleted ticket
+# expect: 404
+GET {{baseUrl}}/tickets/{{createPlain.response.body.$.id}}
+
+### Get a ticket with an id that is not a UUID
+# expect: 404
+GET {{baseUrl}}/tickets/not-a-uuid
+
+### Import invalid_records.csv: some rows valid (207, see "errors" for the rest)
+# expect: 207
+POST {{baseUrl}}/tickets/import
+Content-Type: text/csv
+
+< ../tests/fixtures/invalid_records.csv
+
+### Import all_invalid.json: no valid record (422, nothing stored)
+# expect: 422
+POST {{baseUrl}}/tickets/import
+Content-Type: application/json
+
+< ../tests/fixtures/all_invalid.json
+
+### Import malformed.xml: the file cannot be read (400)
+# expect: 400
+POST {{baseUrl}}/tickets/import
+Content-Type: application/xml
+
+< ../tests/fixtures/malformed.xml
+
+### Import xxe.xml: a DOCTYPE with an entity is rejected (400)
+# expect: 400
+POST {{baseUrl}}/tickets/import
+Content-Type: application/xml
+
+< ../tests/fixtures/xxe.xml

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!DOCTYPE tickets [
+  <!ENTITY xxe SYSTEM "file:///etc/passwd">
+]>
+<tickets>
+  <ticket>
+    <customer_id>CUST-1</customer_id>
+    <customer_email>a@example.com</customer_email>
+    <customer_name>Ann</customer_name>
+    <subject>&xxe;</subject>
+    <description>Entity expansion attempt</description>
+  </ticket>
+</tickets>

@@ -1,0 +1,21 @@
+[
+  {
+    "customer_id": "CUST-XSS",
+    "customer_email": "elif.berg0@example.com",
+    "customer_name": "<img src=x onerror=alert(1)>",
+    "subject": "<script>alert(1)</script> Profile page broken",
+    "description": "My display name shows <img src=x onerror=alert(1)> instead of my real name.",
+    "category": "account_access",
+    "priority": "urgent",
+    "status": "new",
+    "tags": [
+      "<script>alert(1)</script>",
+      "<b>bold</b>"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Firefox 133",
+      "device_type": "desktop"
+    }
+  }
+]

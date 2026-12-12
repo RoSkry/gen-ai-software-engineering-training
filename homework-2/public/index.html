@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Support Tickets</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232457c5'/%3E%3Cpath d='M4 5h8M4 8h8M4 11h5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#ticket-list">Skip to tickets</a>
+
+  <header class="app-header">
+    <h1>Support Tickets</h1>
+    <div class="header-actions">
+      <button type="button" class="btn" id="import-btn">Import</button>
+      <button type="button" class="btn btn-primary" id="new-btn">New ticket</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="list-pane" aria-labelledby="list-title">
+      <h2 id="list-title" class="sr-only">Tickets</h2>
+
+      <form id="filters" class="filters" role="search" aria-label="Filter tickets">
+        <div class="filter">
+          <label for="filter-category">Category</label>
+          <select id="filter-category" name="category"></select>
+        </div>
+        <div class="filter">
+          <label for="filter-priority">Priority</label>
+          <select id="filter-priority" name="priority"></select>
+        </div>
+        <div class="filter">
+          <label for="filter-status">Status</label>
+          <select id="filter-status" name="status"></select>
+        </div>
+        <div class="filter filter-search">
+          <label for="filter-q">Search</label>
+          <input id="filter-q" name="q" type="search" placeholder="Subject or description" autocomplete="off">
+        </div>
+        <button type="button" class="btn btn-link" id="filter-reset">Reset filters</button>
+      </form>
+
+      <p id="count" class="count" role="status"></p>
+      <div id="list-state" class="list-state" hidden></div>
+      <ul id="ticket-list" class="ticket-list"></ul>
+    </section>
+
+    <section id="detail" class="detail-pane" aria-label="Ticket details"></section>
+  </main>
+
+  <dialog id="form-dialog" aria-modal="true"></dialog>
+  <dialog id="import-dialog" aria-modal="true"></dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,95 @@
+[
+  {
+    "customer_id": "CUST-9000",
+    "customer_email": "elif.berg0@example.com",
+    "customer_name": "Elif Berg",
+    "subject": "Cannot log in after password reset",
+    "description": "The 2FA code from my authenticator app is rejected every time, so I cannot sign in. We can't access anything right now.",
+    "category": "account_access",
+    "priority": "urgent",
+    "status": "new",
+    "tags": [
+      "account",
+      "login"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Firefox 133",
+      "device_type": "desktop"
+    }
+  },
+  {
+    "customer_id": "CUST-9001",
+    "customer_email": "kofi.yilmaz1@example.com",
+    "customer_name": "Kofi Yilmaz",
+    "description": "The dashboard shows \"Error 500\" after the latest update and nothing loads. This is blocking our release, please help asap.",
+    "category": "technical_issue",
+    "priority": "high",
+    "status": "in_progress",
+    "assigned_to": "agent-2",
+    "tags": [
+      "error"
+    ],
+    "metadata": {
+      "source": "email",
+      "browser": "Edge 131",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-9000",
+    "customer_email": "elif.berg0@example.com",
+    "customer_name": "Elif Berg",
+    "subject": "Cannot log in after password reset",
+    "description": "The 2FA code from my authenticator app is rejected every time, so I cannot sign in. We can't access anything right now.",
+    "category": "account_access",
+    "priority": "urgent",
+    "status": "open",
+    "tags": [
+      "account",
+      "login"
+    ],
+    "metadata": {
+      "source": "web_form",
+      "browser": "Firefox 133",
+      "device_type": "desktop"
+    }
+  },
+  "this is not a ticket object",
+  {
+    "customer_id": "CUST-9001",
+    "customer_email": "kofi.yilmaz1@example.com",
+    "customer_name": "Kofi Yilmaz",
+    "subject": "Sync keeps failing",
+    "description": "The dashboard shows \"Error 500\" after the latest update and nothing loads. This is blocking our release, please help asap.",
+    "category": "technical_issue",
+    "priority": "high",
+    "status": "in_progress",
+    "assigned_to": "agent-2",
+    "tags": "not-an-array",
+    "metadata": {
+      "source": "email",
+      "browser": "Edge 131",
+      "device_type": "mobile"
+    }
+  },
+  {
+    "customer_id": "CUST-9001",
+    "customer_email": "kofi.yilmaz1@example.com",
+    "customer_name": "Kofi Yilmaz",
+    "subject": "Sync keeps failing",
+    "description": "The dashboard shows \"Error 500\" after the latest update and nothing loads. This is blocking our release, please help asap.",
+    "category": "technical_issue",
+    "priority": "high",
+    "status": "in_progress",
+    "assigned_to": "agent-2",
+    "tags": [
+      "error"
+    ],
+    "metadata": {
+      "source": "email",
+      "browser": "Edge 131",
+      "device_type": "mobile"
+    }
+  }
+]
