@@ -3,6 +3,7 @@
 A ticket management system for support agents. A REST API imports tickets from CSV, JSON or XML files, classifies each one (category and priority) with an explainable rule-based classifier, and a web UI served by the same app lets agents work with them day to day.
 
 > **Student Name**: Rostyslav Skrypnyk
+> **Date Submitted**: 2026-11-30
 > **AI Tools Used**: Claude Code (Opus 5.5, Sonnet 5.5, Haiku 5.5), claude-mem memory plugin
 
 ## Contents
