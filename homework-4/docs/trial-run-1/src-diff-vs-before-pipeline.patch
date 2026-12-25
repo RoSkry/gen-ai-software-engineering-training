@@ -1,0 +1,95 @@
+diff --git a/homework-4/src/catalog.js b/homework-4/src/catalog.js
+index c54102e..3edf388 100644
+--- a/homework-4/src/catalog.js
++++ b/homework-4/src/catalog.js
+@@ -13,19 +13,27 @@ export class QuoteError extends Error {}
+ 
+ export function listProducts(page = 1, limit = 10) {
+   const start = (page - 1) * limit;
+-  const items = products.slice(start, start + limit - 1);
++  const items = products.slice(start, start + limit);
+   return { page, limit, total: products.length, items };
+ }
+ 
++function toCents(amount) {
++  return Math.round(amount * 100);
++}
++
++function fromCents(cents) {
++  return cents / 100;
++}
++
+ export function quoteOrder(items, couponCode) {
+-  let subtotal = 0;
++  let subtotalCents = 0;
+   for (const { sku, qty } of items) {
+     const product = products.find((p) => p.sku === sku);
+     if (!product) throw new QuoteError(`unknown sku: ${sku}`);
+     if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+       throw new QuoteError(`invalid quantity for ${sku}`);
+     }
+-    subtotal += product.price * qty;
++    subtotalCents += toCents(product.price) * qty;
+   }
+ 
+   let percent = 0;
+@@ -34,6 +42,12 @@ export function quoteOrder(items, couponCode) {
+     percent = coupons[couponCode];
+   }
+ 
+-  const discount = (subtotal * percent) / 100;
+-  return { subtotal, discount, total: subtotal - discount, currency: 'USD' };
++  const discountCents = Math.round((subtotalCents * percent) / 100);
++  const totalCents = subtotalCents - discountCents;
++  return {
++    subtotal: fromCents(subtotalCents),
++    discount: fromCents(discountCents),
++    total: fromCents(totalCents),
++    currency: 'USD',
++  };
+ }
+diff --git a/homework-4/src/receipts.js b/homework-4/src/receipts.js
+index 489b17b..c13b92f 100644
+--- a/homework-4/src/receipts.js
++++ b/homework-4/src/receipts.js
+@@ -3,9 +3,16 @@ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ 
+ const RECEIPTS_DIR = fileURLToPath(new URL('../data/receipts/', import.meta.url));
++const RECEIPT_ID_PATTERN = /^r-\d{1,10}\.txt$/;
++
++export function isValidReceiptId(id) {
++  return typeof id === 'string' && RECEIPT_ID_PATTERN.test(id);
++}
+ 
+ export async function readReceipt(id) {
+-  const file = path.join(RECEIPTS_DIR, decodeURIComponent(id));
++  if (!isValidReceiptId(id)) return null;
++  const file = path.resolve(RECEIPTS_DIR, id);
++  if (path.dirname(file) !== path.resolve(RECEIPTS_DIR)) return null;
+   try {
+     return await readFile(file, 'utf8');
+   } catch (err) {
+diff --git a/homework-4/src/server.js b/homework-4/src/server.js
+index 6d65acd..92fafee 100644
+--- a/homework-4/src/server.js
++++ b/homework-4/src/server.js
+@@ -2,7 +2,7 @@ import http from 'node:http';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { listProducts, quoteOrder, QuoteError } from './catalog.js';
+-import { readReceipt } from './receipts.js';
++import { readReceipt, isValidReceiptId } from './receipts.js';
+ 
+ const MAX_BODY_BYTES = 64 * 1024;
+ 
+@@ -53,7 +53,8 @@ async function route(req, res) {
+ 
+   if (req.method === 'GET' && pathname.startsWith('/receipts/')) {
+     const id = pathname.slice('/receipts/'.length);
+-    const text = id ? await readReceipt(id) : null;
++    if (!isValidReceiptId(id)) return sendJson(res, 400, { error: 'invalid receipt id' });
++    const text = await readReceipt(id);
+     if (text === null) return sendJson(res, 404, { error: 'receipt not found' });
+     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+     return res.end(text);

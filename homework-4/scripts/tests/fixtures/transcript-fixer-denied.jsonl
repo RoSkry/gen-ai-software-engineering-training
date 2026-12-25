@@ -1,0 +1,8 @@
+{"type":"system","subtype":"init","model":"claude-haiku-5-5"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_15","name":"Edit","input":{"file_path":"src/a.js","old_string":"a","new_string":"b"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_15","content":"The file src/a.js has been updated successfully."}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_16","name":"Bash","input":{"command":"cd src && npm test"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_16","content":"Permission to use Bash has been denied because Claude Code is running in don't ask mode.","is_error":true}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_17","name":"Edit","input":{"file_path":"src/b.js"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_17","content":"String to replace not found in file.","is_error":true}]}}
+{"type":"result","subtype":"success","is_error":false,"num_turns":9,"duration_ms":1234,"total_cost_usd":0.01,"modelUsage":{"claude-haiku-5-5":{}},"permission_denials":[],"result":"# Doc\n"}

@@ -1,0 +1,8 @@
+Order Desk - Receipt r-1001
+Date: 2026-12-01
+---------------------------------
+2 x Desk Mug (MG-404)        24.00
+1 x Field Notebook (BK-101)   4.50
+---------------------------------
+Total                        28.50 USD
+Thank you for your order.

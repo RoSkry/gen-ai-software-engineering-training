@@ -1,0 +1,12 @@
+{"type":"system","subtype":"init","model":"claude-haiku-5-5"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_20","name":"Write","input":{"file_path":"tests/generated/bug.test.js","content":"..."}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_20","content":"File created successfully"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_21","name":"Bash","input":{"command":"node --test \"tests/generated/**/*.test.js\""}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_21","content":"ℹ tests 22\nℹ fail 1","is_error":true}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_22","name":"Edit","input":{"file_path":"tests/generated/bug.test.js"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_22","content":"updated"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_23","name":"Bash","input":{"command":"node --test \"tests/generated/**/*.test.js\""}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_23","content":"ℹ tests 22\nℹ pass 22\nℹ fail 0","is_error":false}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_24","name":"Bash","input":{"command":"npm test"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_24","content":"ℹ tests 14\nℹ pass 14\nℹ fail 0","is_error":false}]}}
+{"type":"result","subtype":"success","is_error":false,"num_turns":9,"duration_ms":1234,"total_cost_usd":0.01,"modelUsage":{"claude-haiku-5-5":{}},"permission_denials":[],"result":"# Doc\n"}

@@ -1,0 +1,7 @@
+Order Desk - Receipt r-1002
+Date: 2026-12-03
+---------------------------------
+1 x Laptop Sleeve (LP-505)   29.95
+---------------------------------
+Total                        29.95 USD
+Thank you for your order.
