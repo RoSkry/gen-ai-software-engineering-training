@@ -63,7 +63,7 @@ The body holds the role, the process and the output contract. Every agent's **fi
 
 **Defect IDs.** `D1`–`D3` are the numbers of the reports in bug-context.md. The researcher assigns them, and every later artifact uses the same IDs: claims, plan changes, fix-summary entries, security symptom and test-name tags. The verifier numbers its discrepancies `DISC-1…n`.
 
-Every agent's `allow` starts with the scoped rule `Read(./**)`. Permission rules for the writers: bug-fixer gets `Edit(./src/**)`, `Bash(npm test)`, `Bash(npm test *)` and `Bash(node --test *)`. unit-test-generator gets `Write(./tests/generated/**)`, `Edit(./tests/generated/**)` and the same Bash rules. The read-only agents also get `--disallowedTools Bash Edit Write`, on top of the `--tools` restriction, as a second layer. The syntax is confirmed in the docs (§5).
+Every agent's `allow` starts with the scoped rule `Read(./**)`. Permission rules for the writers: bug-fixer gets `Edit(./src/**)` and the exact rule `Bash(npm test)` only (trial run 1 showed a wider Bash grant is not needed). unit-test-generator gets `Write(./tests/generated/**)`, `Edit(./tests/generated/**)`, `Bash(npm test)` and `Bash(node --test *)`. The read-only agents also get `--disallowedTools Bash Edit Write`, on top of the `--tools` restriction, as a second layer. The syntax is confirmed in the docs (§5).
 
 ## 4. Skills (`skills/*.md`, injected by the orchestrator)
 - **research-quality-measurement.md** defines four levels: `A – Verified` (100% of references correct, every symptom explained), `B – Minor issues` (≥ 90%, only cosmetic or off-by-≤2-line errors, conclusions hold), `C – Significant issues` (a wrong snippet or wrong location for at least one cause), `D – Unreliable` (a cause is missing or invented). It also covers:
@@ -104,7 +104,7 @@ Per step:
      --disallowedTools "Read(./docs/**)" "Read(./demo/**)" "Read(./scripts/**)" "Read(./skills/**)" "Read(./agents/**)" "Read(./.pipeline/**)"
                        "Read(./README.md)" "Read(./HOWTORUN.md)" "Read(./CLAUDE.md)" "Read(./.git/**)"   (+ Bash Edit Write for read-only agents)
      --permission-mode dontAsk --append-system-prompt-file .pipeline/<name>.system.md
-     --output-format json --no-session-persistence --safe-mode --strict-mcp-config --max-turns 40 --max-budget-usd 3
+     --output-format stream-json --verbose --no-session-persistence --safe-mode --strict-mcp-config --max-turns 40 --max-budget-usd 5
    ```
    The task prompt goes in through stdin. cwd = `homework-4/`.
 
@@ -113,11 +113,12 @@ Per step:
    - `--tools` restricts which built-in tools exist; `--allowedTools` only pre-approves.
    - `dontAsk` "auto-denies every tool call that would otherwise prompt".
    - `./path` rules are relative to cwd, and Read deny rules apply best-effort to Grep and Glob too.
-   - `Bash(npm test *)` is the current wildcard form.
+   - `Bash(npm test *)` is the current wildcard form; the fixer uses the exact `Bash(npm test)` instead, the test generator also `Bash(node --test *)`.
    - `--max-turns` and `--max-budget-usd` exist for print mode; the budget cap is a client-side estimate that can be exceeded.
    - `--safe-mode` keeps OAuth working and, according to local help, disables CLAUDE.md, skills, plugins, hooks and MCP.
    - `--bare` needs an API key, so it isn't used.
-   - JSON result: `result`, `is_error`, `subtype`, `total_cost_usd`, `usage` and `session_id` are documented. Check `is_error`, because `subtype` can stay `"success"` on a rate limit. `duration_ms` and `num_turns` are read if present; the duration is always measured wall-clock.
+   - `--output-format stream-json` needs `--verbose` in print mode. The output is one JSON event per line; the last one is the `result` event, and the orchestrator saves the whole stream to `.pipeline/<agent>.jsonl`.
+   - Result event: `result`, `is_error`, `subtype`, `total_cost_usd`, `usage` and `session_id` are documented. Check `is_error`, because `subtype` can stay `"success"` on a rate limit. `duration_ms` and `num_turns` are read if present; the duration is always measured wall-clock.
 
    **Spike results (Phase 3, 2026-12-25, CLI 2.1.332 on Windows 11, Haiku, about $0.01 in total, no `ANTHROPIC_API_KEY` set):**
    - **A read-only agent cannot write.** With `--tools Read,Grep,Glob`, the model reports only Glob, Grep and Read; asked to create a file, it has no tool to do so, and no file appeared.
@@ -126,23 +127,23 @@ Per step:
    - **`--safe-mode` keeps the subscription login working** (no API key in the environment), and **`--append-system-prompt-file` content arrives** (the model quoted a codeword that exists only in that file).
    - **Behaves differently from the plan:** a **bare `Read` in `--allowedTools` pre-approves reads anywhere on disk**, including outside cwd (the spike read a file one folder up). Without it, or with the scoped `Read(./**)`, reads outside cwd are denied in `dontAsk` mode, and reads inside cwd still work. **Fix applied:** agents use `Read(./**)`, never a bare `Read`, `Grep` or `Glob`. This is what keeps the external answer key unreachable.
    - **JSON fields actually present:** `type, subtype, is_error, api_error_status, result, duration_ms, duration_api_ms, num_turns, total_cost_usd, usage, modelUsage` (keyed by the model ID actually used, e.g. `claude-haiku-5-5`), `permission_denials` (tool name and input of each denied call), `session_id, stop_reason, terminal_reason`, plus timing internals. The orchestrator logs `modelUsage` keys as the effective model, plus `num_turns`, `duration_ms`, `total_cost_usd`, and the count of `permission_denials`, listing the denied tools in pipeline-log.md.
-4. Parse the JSON result (fail if `is_error`), write the `result` text (anything before the first `#` heading is stripped) to `output`, and check the file exists, is not empty and contains every `required_sections` heading.
+4. Parse the stream-json transcript (the final `result` event; fail if `is_error`), write the `result` text (anything before the first `#` heading is stripped) to `output`, and check the file exists, is not empty and contains every `required_sections` heading.
 5. Run `git status --porcelain` before and after the step: any changed path outside `writes` (plus the artifact) = fail. This defends in depth against an agent touching files it shouldn't.
 6. Gates:
    - **After research-verifier:** parse the label line. D, or no label, stops the pipeline. C is recorded and the planner gate is armed.
    - **After bug-planner (on C):** fail unless `Re-verification of Discrepancies` lists every `DISC-n`.
-   - **After bug-fixer:** the orchestrator runs `npm test` itself; FAILED status or a test failure stops the pipeline.
+   - **After bug-fixer:** the orchestrator runs `npm test` itself; FAILED status, a test failure, or a fix-summary that does not list every reported defect stops the pipeline. **Transcript audit:** the stream-json transcript must show an executed `npm test` after each change (one per `### Cn` heading in fix-summary); denied commands and failed edits do not count.
    - **After security-verifier:** a `Reported Symptom Verification` section with `Status: FIXED` and a file:line reference is required. `NOT FIXED`, a missing status, or an open CRITICAL/HIGH finding in the changed code stops the pipeline.
-   - **After unit-test-generator:** `npm test` must pass, then the regression proof below.
+   - **After unit-test-generator:** **test-report gate** (fails on "not run", "did not run", "could not run", "not measured" or "expected rather than measured"; needs real `tests <n>` and `fail 0` counts, and the generated count must equal the orchestrator's own run), **transcript audit** (an executed test run after the generator's last edit), `npm test` must pass, then the regression proof below.
 7. **Regression proof** (orchestrator only; the working tree is never modified):
    1. Run `git worktree add --detach <os.tmpdir()>/hw4-before-<timestamp> before-pipeline`.
    2. Copy `tests/generated/` into the worktree's `homework-4/tests/generated/`.
-   3. Run `node --test --test-reporter=tap tests/generated/` there (cwd = worktree `homework-4/`), then the same command on the fixed working tree.
+   3. Run `node --test --test-reporter=tap "tests/generated/**/*.test.js"` there (cwd = worktree `homework-4/`), then the same command on the fixed working tree.
    4. Parse the TAP results per test name and group them by `[Dn]` tag. Pass requires that for every defect in fix-summary, at least one `[Dn]` test **fails on before**, and **all** `[Dn]` tests **pass on after**. A defect with no tagged test fails the gate. Untagged tests only have to pass on after.
    5. In `finally`: `git worktree remove --force <path>` + `git worktree prune`.
 
    The result is a table: defect, tests, before (fail count), after (pass count), verdict. The orchestrator writes it to `pipeline-log.md` and appends it to `test-report.md` as a section `Regression Proof (orchestrator)`, clearly marked as auto-generated. Gate failure means exit 1.
-8. Log per step: agent, model, duration (wall-clock and `duration_ms`), turns, `total_cost_usd` (a notional figure on a subscription), status. It goes to the console table and to `context/bugs/001/pipeline-log.md`. Any failure → exit code 1, and later steps are not run.
+8. Log per step: agent, model, duration (wall-clock and `duration_ms`), turns, `total_cost_usd` (a notional figure on a subscription), denial count, status, and the shell commands each agent ran (from the transcript). It goes to the console table and to `context/bugs/001/pipeline-log.md`. Any failure → exit code 1, and later steps are not run.
 
 Options: `--dry-run` writes the system files and prints the commands at zero cost, `--from <agent>` resumes after a usage-limit stop, `--bug 001`.
 
@@ -175,13 +176,13 @@ Proof: the seeded app is committed and tagged **`before-pipeline`**. Screenshots
 ## 8. Phases and acceptance criteria
 | Phase | Work | Accept when |
 |---|---|---|
-| 0 | Save the plan as `docs/PLAN.md` (seeded-issue table replaced by a pointer to the external key) plus `homework-4/CLAUDE.md`, the answer key in `hw4-playbook/`. **Stop here for this session.** | Files exist; grepping homework-4 for the seed keywords listed in the external answer key finds nothing |
-| 1 | App + baseline tests + data + `demo/repro.mjs` + `.gitattributes` | `npm start` serves; `npm test` green; `npm run demo` reports 3 × REPRODUCED; about 150 source lines |
-| 2 | bug-context.md (symptoms only) | Contains no file names, function names, causes or fixes (grep check) |
+| 0 ✅ | Save the plan as `docs/PLAN.md` (seeded-issue table replaced by a pointer to the external key) plus `homework-4/CLAUDE.md`, the answer key in `hw4-playbook/`. **Stop here for this session.** | Files exist; grepping homework-4 for the seed keywords listed in the external answer key finds nothing |
+| 1 ✅ | App + baseline tests + data + `demo/repro.mjs` + `.gitattributes` | `npm start` serves; `npm test` green; `npm run demo` reports 3 × REPRODUCED; about 150 source lines |
+| 2 ✅ | bug-context.md (symptoms only) | Contains no file names, function names, causes or fixes (grep check) |
 | 3 ✅ | Skills + 6 agent files; one cheap Haiku spike call checks the flags on Windows | The spike shows that a verifier cannot write, that a denied `Read(./docs/**)` is refused, that `--safe-mode` keeps login working, and that `--append-system-prompt-file` content arrives. All confirmed; see the spike results in §5 |
 | 4 ✅ | `pipeline.mjs` + `reset.mjs` + npm scripts; gate tests in `scripts/tests/` (`npm run test:pipeline`, kept out of `npm test` and unreadable by agents) | `--dry-run` prints 6 commands with skills injected. Gate unit checks use fixture artifacts: a C label without a re-verification section fails; D stops; `NOT FIXED` stops; the regression proof run against a hand-written sample `[D1]` test (removed afterwards) fails on before, passes on after and leaves `git status` clean. Reset is idempotent |
-| 5 | Commit + tag `before-pipeline`; trial run; fix orchestration issues; reset | Trial reaches the end, or failures are understood and fixed |
-| 6 | Final run in a fresh usage window; screenshots 1–7 + the regression-proof table | All 6 artifacts present; quality gate result logged; security report shows `Status: FIXED` with file:line; regression proof shows D1–D3 fail on before and pass on after; `npm test` green; demo reports 3 × OK; log shows model and duration per step |
+| 5 ✅ | Commit + tag `before-pipeline`; trial run; fix orchestration issues; reset | Trial reaches the end, or failures are understood and fixed |
+| 6 ✅ | Final run in a fresh usage window; screenshots 1–7 + the regression-proof table | All 6 artifacts present; quality gate result logged; security report shows `Status: FIXED` with file:line; regression proof shows D1–D3 fail on before and pass on after; `npm test` green; demo reports 3 × OK; log shows model and duration per step |
 | 7 | README (author, model justifications, seeded issues vs. findings), HOWTORUN, PR | Links valid; PR to the fork's `main`, reviewer Alexey-Popov |
 
 ## `homework-4/CLAUDE.md` (Phase 0, under 80 lines, same style as homework-3)
