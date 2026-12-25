@@ -10,7 +10,10 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test \"tests/**/*.test.js\"",
-    "demo": "node demo/repro.mjs"
+    "demo": "node demo/repro.mjs",
+    "pipeline": "node scripts/pipeline.mjs",
+    "pipeline:reset": "node scripts/reset.mjs",
+    "test:pipeline": "node --test \"scripts/tests/**/*.test.js\""
   },
   "license": "MIT"
 }

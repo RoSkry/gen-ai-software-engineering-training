@@ -1,0 +1,23 @@
+TAP version 13
+# Subtest: [D1] page \# two
+ok 1 - [D1] page \# two
+  ---
+  duration_ms: 0.61
+  ...
+# Subtest: [D2] fails
+not ok 2 - [D2] fails
+  ---
+  duration_ms: 1.2
+  failureType: 'testCodeFailure'
+  stack: |-
+    Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+  ...
+# Subtest: group
+    # Subtest: [D3] nested ok
+    ok 1 - [D3] nested ok
+ok 3 - group
+# Subtest: [D1] skipped
+ok 4 - [D1] skipped # SKIP
+# Subtest: tests\\generated\\b.test.js
+not ok 5 - tests\\generated\\b.test.js
+1..5
