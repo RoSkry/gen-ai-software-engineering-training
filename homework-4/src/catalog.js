@@ -13,19 +13,19 @@ export class QuoteError extends Error {}
 
 export function listProducts(page = 1, limit = 10) {
   const start = (page - 1) * limit;
-  const items = products.slice(start, start + limit - 1);
+  const items = products.slice(start, start + limit);
   return { page, limit, total: products.length, items };
 }
 
 export function quoteOrder(items, couponCode) {
-  let subtotal = 0;
+  let subtotalCents = 0;
   for (const { sku, qty } of items) {
     const product = products.find((p) => p.sku === sku);
     if (!product) throw new QuoteError(`unknown sku: ${sku}`);
     if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
       throw new QuoteError(`invalid quantity for ${sku}`);
     }
-    subtotal += product.price * qty;
+    subtotalCents += Math.round(product.price * 100) * qty;
   }
 
   let percent = 0;
@@ -34,6 +34,12 @@ export function quoteOrder(items, couponCode) {
     percent = coupons[couponCode];
   }
 
-  const discount = (subtotal * percent) / 100;
-  return { subtotal, discount, total: subtotal - discount, currency: 'USD' };
+  const discountCents = Math.round((subtotalCents * percent) / 100);
+  const totalCents = subtotalCents - discountCents;
+  return {
+    subtotal: subtotalCents / 100,
+    discount: discountCents / 100,
+    total: totalCents / 100,
+    currency: 'USD',
+  };
 }
