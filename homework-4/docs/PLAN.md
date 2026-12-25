@@ -42,7 +42,7 @@ name: research-verifier
 description: Fact-checks codebase-research.md against the source
 model: claude-opus-5-5
 tools: [Read, Grep, Glob]          # passed to --tools: the only built-in tools that exist for this agent
-allow: [Read, Grep, Glob]          # passed to --allowedTools: pre-approved permission rules
+allow: ["Read(./**)"]              # passed to --allowedTools: pre-approved permission rules (scoped; never a bare Read, see §5)
 skills: [research-quality-measurement]
 inputs: [bug-context.md, research/codebase-research.md]
 output: research/verified-research.md
@@ -59,11 +59,11 @@ The body holds the role, the process and the output contract. Every agent's **fi
 | 3 | bug-planner | `claude-opus-5-5` | Designs correct fixes, including the security fix, with exact before/after code; mistakes here spread downstream | Read, Grep, Glob | verified research → `implementation-plan.md` (per skill bug-plan-format) | Each change: file, location, exact before/after, test command; follows the quality-gate table in §4 (on C it adds a `Re-verification of Discrepancies` section first) |
 | 4 | bug-fixer | `claude-haiku-5-5` | Applies an exact before/after plan mechanically, which is a routine task for the cheaper and faster model, as TASKS.md suggests | Read, Grep, Glob, Edit, Bash | plan → edits in `src/**` + `fix-summary.md` | Plan read fully; changes match the plan; `npm test` run after each change; stops and documents on failure; summary has Changes Made, Overall Status, Manual Verification, References |
 | 5 | security-verifier | `claude-opus-5-5` | Security review needs the strongest reasoning (TASKS.md) | Read, Grep, Glob (**no Edit, Write or Bash**) | **bug-context.md** + fix-summary + changed files → `security-report.md` | Injection, secrets, insecure comparison, validation, deps and XSS/CSRF considered; each finding has severity, file:line and a remediation; **a `Reported Symptom Verification` section confirms, for the security symptom in bug-context.md, `Status: FIXED` or `Status: NOT FIXED` with file:line evidence (the guard code and why the reproduction input is now rejected)**; report only |
-| 6 | unit-test-generator | `claude-sonnet-5-5` | Test design that meets FIRST takes more judgment than mechanical fixing, so Sonnet is the balanced choice | Read, Grep, Glob, Write, Bash | fix-summary + changed files → `tests/generated/*.test.js` + `test-report.md` | FIRST skill used; tests cover changed code only; **at least one test per fixed defect, its name prefixed with the defect tag `[D1]`, `[D2]` or `[D3]`**; tests run and the results are recorded |
+| 6 | unit-test-generator | `claude-sonnet-5-5` | Test design that meets FIRST takes more judgment than mechanical fixing, so Sonnet is the balanced choice | Read, Grep, Glob, Write, Edit, Bash | fix-summary + changed files → `tests/generated/*.test.js` + `test-report.md` | FIRST skill used; tests cover changed code only; **at least one test per fixed defect, its name prefixed with the defect tag `[D1]`, `[D2]` or `[D3]`**; tests run and the results are recorded |
 
 **Defect IDs.** `D1`–`D3` are the numbers of the reports in bug-context.md. The researcher assigns them, and every later artifact uses the same IDs: claims, plan changes, fix-summary entries, security symptom and test-name tags. The verifier numbers its discrepancies `DISC-1…n`.
 
-Permission rules (`allow`) for the writers: bug-fixer gets `Edit(./src/**)`, `Bash(npm test)`, `Bash(npm test *)` and `Bash(node --test *)`. unit-test-generator gets `Write(./tests/generated/**)`, `Edit(./tests/generated/**)` and the same Bash rules. The read-only agents also get `--disallowedTools Bash Edit Write`, on top of the `--tools` restriction, as a second layer. The syntax is confirmed in the docs (§5).
+Every agent's `allow` starts with the scoped rule `Read(./**)`. Permission rules for the writers: bug-fixer gets `Edit(./src/**)`, `Bash(npm test)`, `Bash(npm test *)` and `Bash(node --test *)`. unit-test-generator gets `Write(./tests/generated/**)`, `Edit(./tests/generated/**)` and the same Bash rules. The read-only agents also get `--disallowedTools Bash Edit Write`, on top of the `--tools` restriction, as a second layer. The syntax is confirmed in the docs (§5).
 
 ## 4. Skills (`skills/*.md`, injected by the orchestrator)
 - **research-quality-measurement.md** defines four levels: `A – Verified` (100% of references correct, every symptom explained), `B – Minor issues` (≥ 90%, only cosmetic or off-by-≤2-line errors, conclusions hold), `C – Significant issues` (a wrong snippet or wrong location for at least one cause), `D – Unreliable` (a cause is missing or invented). It also covers:
@@ -101,7 +101,8 @@ Per step:
 3. Spawn `claude.exe` directly. It is resolved from `CLAUDE_BIN` or from the `node_modules/@anthropic-ai/claude-code/bin/claude.exe` next to the `claude.cmd` on PATH, with **no shell**: Node refuses to spawn `.cmd` without a shell, and a shell breaks the quoting. The command line:
    ```
    claude.exe -p --model <model> --tools <tools,csv> --allowedTools <allow...>
-     --disallowedTools "Read(./docs/**)" "Read(./demo/**)" "Read(./scripts/**)" "Read(./README.md)" "Read(./HOWTORUN.md)" "Read(./CLAUDE.md)" "Read(./.git/**)"
+     --disallowedTools "Read(./docs/**)" "Read(./demo/**)" "Read(./scripts/**)" "Read(./skills/**)" "Read(./agents/**)" "Read(./.pipeline/**)"
+                       "Read(./README.md)" "Read(./HOWTORUN.md)" "Read(./CLAUDE.md)" "Read(./.git/**)"   (+ Bash Edit Write for read-only agents)
      --permission-mode dontAsk --append-system-prompt-file .pipeline/<name>.system.md
      --output-format json --no-session-persistence --safe-mode --strict-mcp-config --max-turns 40 --max-budget-usd 3
    ```
@@ -117,6 +118,14 @@ Per step:
    - `--safe-mode` keeps OAuth working and, according to local help, disables CLAUDE.md, skills, plugins, hooks and MCP.
    - `--bare` needs an API key, so it isn't used.
    - JSON result: `result`, `is_error`, `subtype`, `total_cost_usd`, `usage` and `session_id` are documented. Check `is_error`, because `subtype` can stay `"success"` on a rate limit. `duration_ms` and `num_turns` are read if present; the duration is always measured wall-clock.
+
+   **Spike results (Phase 3, 2026-12-25, CLI 2.1.332 on Windows 11, Haiku, about $0.01 in total, no `ANTHROPIC_API_KEY` set):**
+   - **A read-only agent cannot write.** With `--tools Read,Grep,Glob`, the model reports only Glob, Grep and Read; asked to create a file, it has no tool to do so, and no file appeared.
+   - **Deny rules hold.** `Read(./docs/**)` refuses Read ("File is in a directory that is denied by your permission settings") and Grep on that folder, and Glob does not list the denied files. Deny wins over the allow rule `Read(./**)`.
+   - **Path-scoped writer rules hold.** With `Edit(./src/**)`, editing `src/` succeeded. Write and Edit under `docs/` were denied in `dontAsk` mode. `Bash(node --version)` ran, and `git --version` was denied.
+   - **`--safe-mode` keeps the subscription login working** (no API key in the environment), and **`--append-system-prompt-file` content arrives** (the model quoted a codeword that exists only in that file).
+   - **Behaves differently from the plan:** a **bare `Read` in `--allowedTools` pre-approves reads anywhere on disk**, including outside cwd (the spike read a file one folder up). Without it, or with the scoped `Read(./**)`, reads outside cwd are denied in `dontAsk` mode, and reads inside cwd still work. **Fix applied:** agents use `Read(./**)`, never a bare `Read`, `Grep` or `Glob`. This is what keeps the external answer key unreachable.
+   - **JSON fields actually present:** `type, subtype, is_error, api_error_status, result, duration_ms, duration_api_ms, num_turns, total_cost_usd, usage, modelUsage` (keyed by the model ID actually used, e.g. `claude-haiku-5-5`), `permission_denials` (tool name and input of each denied call), `session_id, stop_reason, terminal_reason`, plus timing internals. The orchestrator logs `modelUsage` keys as the effective model, plus `num_turns`, `duration_ms`, `total_cost_usd`, and the count of `permission_denials`, listing the denied tools in pipeline-log.md.
 4. Parse the JSON result (fail if `is_error`), write the `result` text (anything before the first `#` heading is stripped) to `output`, and check the file exists, is not empty and contains every `required_sections` heading.
 5. Run `git status --porcelain` before and after the step: any changed path outside `writes` (plus the artifact) = fail. This defends in depth against an agent touching files it shouldn't.
 6. Gates:
@@ -158,7 +167,7 @@ Proof: the seeded app is committed and tagged **`before-pipeline`**. Screenshots
 |---|---|
 | Usage limits or cost: 3 Opus + 2 Sonnet + 1 Haiku steps, about 10–20 min per run, could hit the 5-hour window mid-run and leave partial edits | Start each real run in a fresh window and check the weekly limit first; use `--max-budget-usd` per step; use `--dry-run` to develop the orchestrator; recover with `pipeline:reset` and then a rerun, or `--from` |
 | Non-determinism: different findings or formats per run | Strict skills and templates; orchestrator gates (required headings, quality label, `npm test`); one trial run, then reset, then the final run; artifacts kept as produced |
-| Agents reading what they shouldn't (answer key, docs, git history) | Answer key outside the repo; `--disallowedTools Read(...)` deny rules; `dontAsk` denies reads outside cwd; no Bash for the read-only agents (no `git log`); `--safe-mode` keeps user plugins, hooks, memory and CLAUDE.md out; neutral commit messages |
+| Agents reading what they shouldn't (answer key, docs, git history) | Answer key outside the repo; `--disallowedTools Read(...)` deny rules (docs, demo, scripts, skills, agents, .pipeline, README, CLAUDE.md, .git); `dontAsk` denies reads outside cwd as long as no bare `Read` allow rule is given (spike-verified); no Bash for the read-only agents (no `git log`); `--safe-mode` keeps user plugins, hooks, memory and CLAUDE.md out; neutral commit messages |
 | Agents editing what they shouldn't | `--tools` removes Edit, Write and Bash from verifiers; path-scoped allow rules; post-step `git status` guard |
 | Regression worktree left behind, or locked files on Windows | Worktree goes in the OS temp dir, outside the repo; `finally` removes it with force, then prune; `pipeline:reset` cleans up leftovers |
 | Windows: `.cmd` spawn, quoting, 32 KB command-line limit, CRLF (`core.autocrlf=true`), the agent's Bash is Git Bash | Spawn claude.exe directly; prompt text via file and stdin, not argv; `.gitattributes` `* text=auto eol=lf` for src/tests so line numbers stay stable; Bash rules use plain `npm test` |
@@ -169,7 +178,7 @@ Proof: the seeded app is committed and tagged **`before-pipeline`**. Screenshots
 | 0 | Save the plan as `docs/PLAN.md` (seeded-issue table replaced by a pointer to the external key) plus `homework-4/CLAUDE.md`, the answer key in `hw4-playbook/`. **Stop here for this session.** | Files exist; grepping homework-4 for the seed keywords listed in the external answer key finds nothing |
 | 1 | App + baseline tests + data + `demo/repro.mjs` + `.gitattributes` | `npm start` serves; `npm test` green; `npm run demo` reports 3 × REPRODUCED; about 150 source lines |
 | 2 | bug-context.md (symptoms only) | Contains no file names, function names, causes or fixes (grep check) |
-| 3 | Skills + 6 agent files; one cheap Haiku spike call checks the flags on Windows | The spike shows that a verifier cannot write, that a denied `Read(./docs/**)` is refused, that `--safe-mode` keeps login working, and that `--append-system-prompt-file` content arrives |
+| 3 ✅ | Skills + 6 agent files; one cheap Haiku spike call checks the flags on Windows | The spike shows that a verifier cannot write, that a denied `Read(./docs/**)` is refused, that `--safe-mode` keeps login working, and that `--append-system-prompt-file` content arrives. All confirmed; see the spike results in §5 |
 | 4 | `pipeline.mjs` + `reset.mjs` + npm scripts | `--dry-run` prints 6 commands with skills injected. Gate unit checks use fixture artifacts: a C label without a re-verification section fails; D stops; `NOT FIXED` stops; the regression proof run against a hand-written sample `[D1]` test (removed afterwards) fails on before, passes on after and leaves `git status` clean. Reset is idempotent |
 | 5 | Commit + tag `before-pipeline`; trial run; fix orchestration issues; reset | Trial reaches the end, or failures are understood and fixed |
 | 6 | Final run in a fresh usage window; screenshots 1–7 + the regression-proof table | All 6 artifacts present; quality gate result logged; security report shows `Status: FIXED` with file:line; regression proof shows D1–D3 fail on before and pass on after; `npm test` green; demo reports 3 × OK; log shows model and duration per step |

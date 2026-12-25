@@ -28,6 +28,7 @@ A small Node.js REST API with seeded defects, and a one-command pipeline of six 
 - Frontmatter keys, all required: `name, description, model, tools, allow, skills, inputs, output, writes, required_sections`.
 - Models use full IDs: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`. Justify each one in the README.
 - Read-only agents (researcher, research-verifier, planner, security-verifier) get only `Read, Grep, Glob`: never Edit, Write or Bash.
+- Allow rules are scoped: `Read(./**)`, never a bare `Read` (a bare `Read` approves reads outside the project, which the spike proved).
 - Writers are path-scoped: bug-fixer gets `src/**`, unit-test-generator gets `tests/generated/**`.
 - An agent's final message is its artifact. Defect IDs `D1`–`D3` follow the report numbers in bug-context.md; discrepancy IDs are `DISC-n`.
 - Quality gate: A or B proceeds. On C, the planner re-verifies every `DISC-n` itself and records it under `Re-verification of Discrepancies`. D stops. Keep the skill, the planner and the orchestrator worded the same.
