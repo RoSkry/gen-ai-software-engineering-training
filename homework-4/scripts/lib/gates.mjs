@@ -130,6 +130,36 @@ export function checkSecurityReport(reportText) {
   return { ok: errors.length === 0, status, blocking, errors };
 }
 
+// Number of changes (### C1, ### C2 …) listed under "## Changes Made".
+export function countChanges(fixText) {
+  const scope = section(fixText, 'Changes Made') ?? '';
+  return uniq([...scope.matchAll(/^#{3,6}\s+(C\d+)\b/gm)].map((m) => m[1])).length;
+}
+
+// ---- Test report gate (skill: unit-tests-FIRST) -------------------------------------------
+
+// counts: { generated: {tests, pass, fail}, full: {tests, pass, fail} } from the orchestrator's own runs.
+export function checkTestReport(reportText, counts) {
+  const errors = [];
+  const text = normalize(reportText);
+  const evasions = [...text.matchAll(/\bnot\s+(run|measured|executed)\b|\bdid not run\b|\bcould not run\b|\bexpected rather than measured\b/gi)].map((m) => m[0]);
+  if (evasions.length) errors.push(`report says the tests were not actually run/measured ("${uniq(evasions.map((e) => e.toLowerCase())).join('", "')}")`);
+  const results = section(text, 'Test Results') ?? '';
+  const nums = (key) => [...results.matchAll(new RegExp(`\\b${key}\\s*[:=]?\\s*(\\d+)\\b`, 'gi'))].map((m) => Number(m[1]));
+  const tests = nums('tests');
+  const fails = nums('fail');
+  if (tests.length === 0) errors.push('Test Results has no "tests <n>" count from a run');
+  if (fails.length === 0) errors.push('Test Results has no "fail <n>" count from a run');
+  if (fails.some((n) => n !== 0)) errors.push(`Test Results reports failures (${fails.join(', ')})`);
+  const valid = [counts.generated.tests, counts.full.tests];
+  const wrong = tests.filter((n) => !valid.includes(n));
+  if (tests.length && !tests.includes(counts.generated.tests)) {
+    errors.push(`Test Results does not report the generated-test count ${counts.generated.tests} measured by the orchestrator`);
+  }
+  if (wrong.length) errors.push(`Test Results counts ${wrong.join(', ')} match neither the orchestrator's generated (${counts.generated.tests}) nor full (${counts.full.tests}) run`);
+  return { ok: errors.length === 0, errors };
+}
+
 // ---- Write guard -------------------------------------------------------------------------
 
 // changedPaths are app-relative with forward slashes; writes are allowed prefixes such as "src/".

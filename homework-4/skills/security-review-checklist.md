@@ -8,6 +8,9 @@ description: Severity rubric, review checklist, finding format and the reported-
 ## Scope
 Review the **changed code** listed in `fix-summary.md`, reading each changed function in full plus the code paths that feed it (routing, input parsing). Also confirm whether the **security symptom reported in `bug-context.md`** is fixed. Report only: never edit code.
 
+## "In changed code"
+A finding is **in changed code** only if its cited line was **added or modified** by the fix, as listed in the Before/After blocks of fix-summary.md. Lines that are unchanged but sit inside a changed function, and anything outside the fix, are **pre-existing**: report them with `In changed code: no`. They never block the pipeline, whatever their severity, but they must still be reported.
+
 ## Severity rubric
 | Severity | Meaning | Examples |
 |---|---|---|
@@ -33,7 +36,7 @@ Review the **changed code** listed in `fix-summary.md`, reading each changed fun
 ### SEC-<n>: <title>
 - Severity: CRITICAL | HIGH | MEDIUM | LOW | INFO
 - Location: `src/<file>.js:<line>`
-- In changed code: yes | no
+- In changed code: yes | no   (yes = the cited line was added or modified by the fix; an unchanged line inside a changed function is "no")
 - Evidence: <the code, quoted, and how it can be triggered>
 - Remediation: <concrete change>
 ```

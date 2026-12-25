@@ -42,7 +42,30 @@ test('claude args: read-only agents get Bash/Edit/Write removed and every deny r
   assert.equal(args[args.indexOf('--tools') + 1], 'Read,Grep,Glob');
   assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
   assert.equal(args[args.indexOf('--model') + 1], 'claude-opus-5-5');
-  for (const flag of ['-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence']) assert.ok(args.includes(flag), flag);
+  for (const flag of ['-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence', '--verbose']) assert.ok(args.includes(flag), flag);
+  assert.equal(args[args.indexOf('--output-format') + 1], 'stream-json');
+});
+
+test('agents: Bash allow rules are least privilege (fixer: npm test only)', () => {
+  assert.deepEqual(loadAgent('bug-fixer').meta.allow.filter((a) => a.startsWith('Bash(')), ['Bash(npm test)']);
+  assert.deepEqual(loadAgent('unit-test-generator').meta.allow.filter((a) => a.startsWith('Bash(')), ['Bash(npm test)', 'Bash(node --test *)']);
+});
+
+test('system prompt: agents with Bash get the allowed commands and the audit notice', () => {
+  const prompt = buildSystemPrompt(loadAgent('bug-fixer'), '001');
+  assert.ok(prompt.includes('Allowed shell commands'));
+  assert.ok(prompt.includes('`npm test`'));
+  assert.ok(prompt.includes('audited by the orchestrator'));
+  assert.ok(!buildSystemPrompt(loadAgent('research-verifier'), '001').includes('Allowed shell commands'));
+});
+
+test('skills: the FIRST skill no longer suggests the bare-directory command that fails on Node 24', () => {
+  const skill = fs.readFileSync(new URL('../../skills/unit-tests-FIRST.md', import.meta.url), 'utf8');
+  const agent = fs.readFileSync(new URL('../../agents/unit-test-generator.agent.md', import.meta.url), 'utf8');
+  for (const text of [skill, agent]) {
+    assert.ok(!/`node --test tests\/generated\/`(?! fails)/.test(text.replace('such as `node --test tests/generated/` fails', '')));
+    assert.ok(text.includes('node --test "tests/generated/**/*.test.js"'));
+  }
 });
 
 test('claude args: the bug fixer keeps Edit and Bash, scoped by allow rules', () => {

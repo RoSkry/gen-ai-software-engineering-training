@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseStream } from './transcript.mjs';
 
 // Folders and files no agent may read: docs (plan), demo (repro script), scripts (orchestrator and gate
 // fixtures), skills/agents (skills are injected per agent), .pipeline (other agents' prompts), project docs.
@@ -29,7 +30,8 @@ export function buildClaudeArgs(meta, systemFile, opts = DEFAULTS) {
     '--disallowedTools', ...DENY_READ, ...removed,
     '--permission-mode', 'dontAsk',
     '--append-system-prompt-file', systemFile,
-    '--output-format', 'json',
+    '--output-format', 'stream-json',
+    '--verbose',
     '--no-session-persistence',
     '--safe-mode',
     '--strict-mcp-config',
@@ -56,28 +58,29 @@ export function quoteForDisplay(arg) {
   return /[\s"*()]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
 }
 
-export function runClaude(bin, args, { cwd, prompt, timeoutMs = DEFAULTS.timeoutMs }) {
+// Runs one agent. The full stream-json transcript is saved to transcriptFile for the audits and for review.
+export function runClaude(bin, args, { cwd, prompt, transcriptFile, timeoutMs = DEFAULTS.timeoutMs }) {
   const started = Date.now();
-  const r = spawnSync(bin, args, { cwd, input: prompt, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(bin, args, { cwd, input: prompt, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024 });
   const wallMs = Date.now() - started;
-  if (r.error) return { ok: false, wallMs, error: r.error.message };
-  let json = null;
-  try {
-    json = JSON.parse(r.stdout);
-  } catch {
-    return { ok: false, wallMs, error: `exit ${r.status}, output is not JSON: ${(r.stdout || r.stderr || '').slice(0, 400)}` };
+  if (transcriptFile) fs.writeFileSync(transcriptFile, r.stdout ?? '');
+  if (r.error) return { ok: false, wallMs, calls: [], error: r.error.message };
+  const stream = parseStream(r.stdout ?? '');
+  const json = stream.result;
+  if (!json) {
+    return { ok: false, wallMs, calls: stream.calls, error: `exit ${r.status}, no result event in the transcript: ${(r.stderr || r.stdout || '').slice(-400)}` };
   }
-  const summary = summarizeResult(json, wallMs);
+  const summary = summarizeResult(json, wallMs, stream.initModel);
   if (r.status !== 0 || json.is_error) {
-    return { ok: false, wallMs, json, summary, error: `claude exit ${r.status}, is_error=${json.is_error}, subtype=${json.subtype}, api_error_status=${json.api_error_status ?? '-'}: ${String(json.result ?? '').slice(0, 300)}` };
+    return { ok: false, wallMs, json, summary, calls: stream.calls, error: `claude exit ${r.status}, is_error=${json.is_error}, subtype=${json.subtype}, api_error_status=${json.api_error_status ?? '-'}: ${String(json.result ?? '').slice(0, 300)}` };
   }
-  return { ok: true, wallMs, json, summary };
+  return { ok: true, wallMs, json, summary, calls: stream.calls };
 }
 
-export function summarizeResult(json, wallMs) {
+export function summarizeResult(json, wallMs, initModel = null) {
   const denials = Array.isArray(json.permission_denials) ? json.permission_denials : [];
   return {
-    modelsUsed: Object.keys(json.modelUsage ?? {}),
+    modelsUsed: Object.keys(json.modelUsage ?? {}).length ? Object.keys(json.modelUsage) : [initModel].filter(Boolean),
     wallMs,
     durationMs: json.duration_ms ?? null,
     turns: json.num_turns ?? null,

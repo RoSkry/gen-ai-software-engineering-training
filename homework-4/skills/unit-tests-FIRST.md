@@ -6,7 +6,9 @@ description: The FIRST principles for unit tests (Fast, Independent, Repeatable,
 # Skill: Unit tests that follow FIRST
 
 ## Project conventions
-- Framework: `node:test` + `node:assert/strict`, ESM imports. Run with `npm test`; a single file runs with `node --test tests/generated/<file>.test.js`.
+- Framework: `node:test` + `node:assert/strict`, ESM imports.
+- Run the generated tests with `node --test "tests/generated/**/*.test.js"` (quoted glob; a bare directory such as `node --test tests/generated/` fails on Node 24), and the whole suite with `npm test`. Run each command alone from the project root, with no `cd` or `&&`.
+- Tests must actually be run. A report without real results from a run is a failed report.
 - Generated tests go **only** in `tests/generated/`, in files named `<area>.test.js`. Never edit `tests/*.test.js` (the baseline suite) or anything in `src/`.
 - Import the code under test with relative paths from the test file, e.g. `../../src/<module>.js`.
 - HTTP behaviour: start the exported server in-process on port `0` (an ephemeral port), call it with `fetch`, and close it in `finally`.
@@ -61,12 +63,29 @@ After you finish, the orchestrator runs `tests/generated/` against the code **be
 |---|---|---|---|
 
 ## Test Results
-<command run and its summary output (tests / pass / fail / duration), copied from the run>
+Copy the summary lines from your **last** runs, exactly as the runner printed them:
+
+Command: `node --test "tests/generated/**/*.test.js"`
+```
+ℹ tests <n>
+ℹ pass <n>
+ℹ fail <n>
+ℹ duration_ms <n>
+```
+Command: `npm test`
+```
+ℹ tests <n>
+ℹ pass <n>
+ℹ fail <n>
+```
+Overall: PASSED | FAILED
+
+(The orchestrator compares these counts with its own run: `tests` must equal the number of generated tests, or the full-suite total, and `fail` must be 0.)
 
 ## FIRST Compliance
 | Principle | Status (✅/❌) | Evidence |
 |---|---|---|
-| Fast | | e.g. slowest test 6 ms |
+| Fast | | measured: slowest test <n> ms (from the run output) |
 | Independent | | |
 | Repeatable | | |
 | Self-validating | | |

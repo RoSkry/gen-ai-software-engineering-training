@@ -22,6 +22,12 @@ export function parseTap(output) {
   return results;
 }
 
+// Summary counts from node:test TAP output ("# tests 22", "# pass 22", "# fail 0").
+export function parseTapCounts(output) {
+  const get = (k) => Number(String(output).match(new RegExp(`^# ${k} (\\d+)`, 'm'))?.[1] ?? NaN);
+  return { tests: get('tests'), pass: get('pass'), fail: get('fail') };
+}
+
 // defects: ['D1', 'D2', ...]; before/after: Maps from parseTap.
 export function evaluateRegression(defects, before, after) {
   const rows = defects.map((defect) => {

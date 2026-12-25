@@ -9,11 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { parseAgentFile } from './lib/frontmatter.mjs';
 import { stripPreamble } from './lib/markdown.mjs';
 import {
-  checkArtifact, checkFixSummary, checkPlan, checkSecurityReport, checkWriteGuard,
-  parseQualityLabel, qualityDecision, extractFixedDefects,
+  checkArtifact, checkFixSummary, checkPlan, checkSecurityReport, checkTestReport, checkWriteGuard,
+  countChanges, parseQualityLabel, qualityDecision, extractFixedDefects,
 } from './lib/gates.mjs';
 import { changedSince, diffSnapshots, git, repoInfo, statusSnapshot, tagExists } from './lib/git.mjs';
-import { cleanTestEnv, formatRegressionTable, runRegressionProof } from './lib/regression.mjs';
+import { cleanTestEnv, formatRegressionTable, parseTapCounts, runGeneratedTests, runRegressionProof } from './lib/regression.mjs';
+import { auditFixer, auditTestGenerator, bashCommands } from './lib/transcript.mjs';
 import { buildClaudeArgs, quoteForDisplay, resolveClaudeBin, runClaude } from './lib/claude.mjs';
 
 export const STEPS = [
@@ -50,6 +51,12 @@ const HELP = `Usage: npm run pipeline -- [--dry-run] [--from <agent>] [--bug <id
 const rel = (p) => path.relative(APP_DIR, p).split(path.sep).join('/');
 const fmtMs = (ms) => (ms == null ? '-' : `${(ms / 1000).toFixed(1)} s`);
 const fmtUsd = (v) => (v == null ? '-' : `$${v.toFixed(4)}`);
+// One line, no pipe characters, bounded length: safe inside a markdown table cell.
+export const cell = (s, max = 80) => {
+  const one = String(s ?? '').replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|');
+  return one.length > max ? `${one.slice(0, max - 1)}…` : one;
+};
+const oneLine = (s, max = 300) => cell(s, max).replace(/\\\|/g, '|');
 
 function readIfExists(file) {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
@@ -85,6 +92,11 @@ function runtimeBlock(agent, bug, changedFiles) {
     '- Some project folders are intentionally not readable for agents; if a read is denied, continue without it.',
   ];
   if (agent.meta.writes.length) lines.push(`- You may change only: ${agent.meta.writes.map((w) => `\`${w}\``).join(', ')}.`);
+  const bash = agent.meta.allow.filter((a) => a.startsWith('Bash(')).map((a) => a.slice(5, -1));
+  if (bash.length) {
+    lines.push(`- Allowed shell commands (each run alone from the project root; no cd, &&, ;, pipes or redirection): ${bash.map((b) => `\`${b.replace(/ \*$/, ' …')}\``).join(', ')}. Everything else in Bash is denied.`);
+    lines.push('- Your tool calls are recorded in a transcript and audited by the orchestrator.');
+  }
   if (changedFiles) lines.push(`- Source files changed by the fix (from git): ${changedFiles.length ? changedFiles.map((f) => `\`${f}\``).join(', ') : 'none'}.`);
   return lines.join('\n');
 }
@@ -130,7 +142,7 @@ class RunLog {
     const table = [
       '| # | Agent | Model (configured) | Model(s) used | Duration (wall) | duration_ms | Turns | Cost (notional) | Denials | Status |',
       '|---|---|---|---|---|---|---|---|---|---|',
-      ...this.rows.map((r) => `| ${r.step} | ${r.agent} | \`${r.model}\` | ${r.modelsUsed || '-'} | ${r.wall} | ${r.durationMs ?? '-'} | ${r.turns} | ${r.cost} | ${r.denialList || '0'} | ${r.status} |`),
+      ...this.rows.map((r) => `| ${r.step} | ${r.agent} | \`${r.model}\` | ${cell(r.modelsUsed || '-')} | ${r.wall} | ${r.durationMs ?? '-'} | ${r.turns} | ${r.cost} | ${cell(r.denialSummary || '0')} | ${r.status} |`),
     ];
     const body = [this.header, '', '### Steps', '', ...table, '', '### Gates and notes', '', ...this.notes.map((n) => `- ${n}`), ''].join('\n');
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
@@ -192,7 +204,7 @@ async function main() {
   for (let i = startIndex; i < agents.length; i++) {
     const agent = agents[i];
     const step = i + 1;
-    const baseRow = { step, agent: agent.name, model: agent.meta.model, modelsUsed: '', wall: '-', durationMs: null, turns: '-', cost: '-', denials: 0, denialList: '' };
+    const baseRow = { step, agent: agent.name, model: agent.meta.model, modelsUsed: '', wall: '-', durationMs: null, turns: '-', cost: '-', denials: 0, denialSummary: '' };
 
     for (const input of agent.meta.inputs) {
       if (!readIfExists(path.join(bugDir, input))?.trim()) fail(baseRow, `input context/bugs/${opts.bug}/${input} is missing or empty`);
@@ -206,13 +218,15 @@ async function main() {
 
     process.stdout.write(`▶ ${agent.name} (${agent.meta.model}, skills: ${agent.meta.skills.join(', ')}) ...\r`);
     const snapBefore = statusSnapshot(APP_DIR, root, appRel);
-    const run = runClaude(bin, args, { cwd: APP_DIR, prompt: taskPrompt(agent, opts.bug) });
+    const transcriptFile = path.join(pipelineDir, `${agent.name}.jsonl`);
+    const run = runClaude(bin, args, { cwd: APP_DIR, prompt: taskPrompt(agent, opts.bug), transcriptFile });
     const snapAfter = statusSnapshot(APP_DIR, root, appRel);
 
     const s = run.summary;
     const row = s ? {
       ...baseRow, modelsUsed: s.modelsUsed.join(' + '), wall: fmtMs(s.wallMs), durationMs: s.durationMs,
-      turns: s.turns ?? '-', cost: fmtUsd(s.costUsd), denials: s.denials.length, denialList: s.denials.length ? `${s.denials.length}: ${s.denials.join(', ')}` : '0',
+      turns: s.turns ?? '-', cost: fmtUsd(s.costUsd), denials: s.denials.length,
+      denialSummary: s.denials.length ? `${s.denials.length} (${[...new Set(s.denials.map((d) => d.split('(')[0]))].join(', ')})` : '0',
     } : { ...baseRow, wall: fmtMs(run.wallMs) };
 
     // Save whatever the agent returned before judging it, so a failure can be inspected.
@@ -235,6 +249,9 @@ async function main() {
 
     const notes = [`${rel(outFile)} written (${text.length} chars), all ${agent.meta.required_sections.length} required sections present`];
     if (touched.length) notes.push(`changed: ${touched.join(', ')}`);
+    const commands = bashCommands(run.calls ?? []);
+    if (commands.length) notes.push(`shell commands (from transcript ${rel(transcriptFile)}): ${commands.map((c) => `\`${oneLine(c.command, 120)}\` → ${c.status}`).join('; ')}`);
+    if (s?.denials.length) notes.push(`permission denials: ${s.denials.map((d) => `\`${oneLine(d, 200)}\``).join('; ')}`);
 
     // Step-specific gates.
     if (agent.name === 'research-verifier') {
@@ -254,7 +271,11 @@ async function main() {
       if (!fix.ok) fail(row, `fix gate: ${fix.errors.join('; ')}`);
       const tests = runTests();
       if (!tests.ok) fail(row, `npm test fails after the fix (${tests.pass} pass, ${tests.fail} fail)`);
+      const changes = countChanges(text);
+      const audit = auditFixer(run.calls ?? [], changes);
+      if (!audit.ok) fail(row, `transcript audit: ${audit.errors.join('; ')}`);
       notes.push(`fix gate: Overall Status SUCCESS, defects ${fix.defects.join(', ')}; orchestrator npm test: ${tests.pass} pass, ${tests.fail} fail`);
+      notes.push(`transcript audit: ${audit.editCount} edit(s), ${audit.testRuns} test run(s), a test run after each of the ${changes} change(s)`);
     }
     if (agent.name === 'security-verifier') {
       const sec = checkSecurityReport(text);
@@ -267,6 +288,14 @@ async function main() {
       if (!files.length) fail(row, 'no test files in tests/generated/');
       const tests = runTests();
       if (!tests.ok) fail(row, `npm test fails with the generated tests (${tests.pass} pass, ${tests.fail} fail)`);
+      const audit = auditTestGenerator(run.calls ?? []);
+      if (!audit.ok) fail(row, `transcript audit: ${audit.errors.join('; ')}`);
+      const generatedRun = runGeneratedTests(APP_DIR);
+      const counts = { generated: parseTapCounts(generatedRun.output), full: { tests: tests.tests, pass: tests.pass, fail: tests.fail } };
+      const report = checkTestReport(text, counts);
+      if (!report.ok) fail(row, `test-report gate: ${report.errors.join('; ')}`);
+      notes.push(`transcript audit: ${audit.testRuns} executed test run(s), the last one after the last test edit`);
+      notes.push(`test-report gate: counts match the orchestrator's runs (generated ${counts.generated.tests}, full suite ${counts.full.tests}), no "not run/measured"`);
       const defects = extractFixedDefects(readIfExists(path.join(bugDir, 'fix-summary.md')) ?? '');
       const proof = runRegressionProof({ root, appRel, appDir: APP_DIR, ref: BEFORE_TAG, defects });
       const table = formatRegressionTable(proof, BEFORE_TAG);
@@ -309,6 +338,7 @@ function dryRun(agents, opts, pipelineDir, startIndex) {
     console.log(`   writes:   ${agent.meta.writes.length ? agent.meta.writes.join(', ') : '(none: read-only)'}`);
     console.log(`   gates:    exists + non-empty + sections [${agent.meta.required_sections.join(', ')}]${GATE_NOTES[agent.name] ?? ''}`);
     console.log(`   system:   ${rel(systemFile)} (${system.length} chars)`);
+    console.log(`   transcript: .pipeline/${agent.name}.jsonl (stream-json)`);
     console.log(`   command:  ${quoteForDisplay(path.basename(bin))} ${args.map(quoteForDisplay).join(' ')}  < task prompt on stdin\n`);
   }
   console.log('Dry run complete: system prompts written to .pipeline/, nothing executed.');
@@ -317,9 +347,9 @@ function dryRun(agents, opts, pipelineDir, startIndex) {
 const GATE_NOTES = {
   'research-verifier': ' + quality label (A/B proceed, C re-verify, D stop)',
   'bug-planner': ' + not BLOCKED + on C every DISC-n re-verified',
-  'bug-fixer': ' + Overall Status SUCCESS + every reported defect fixed + npm test + write guard src/',
+  'bug-fixer': ' + Overall Status SUCCESS + every reported defect fixed + npm test + write guard src/ + transcript: npm test after each change',
   'security-verifier': ' + Status: FIXED with src file:line + no blocking findings',
-  'unit-test-generator': ' + npm test + write guard tests/generated/ + regression proof on before-pipeline worktree',
+  'unit-test-generator': ' + npm test + write guard tests/generated/ + transcript: tests run after last edit + report counts = orchestrator run, no "not run" + regression proof on before-pipeline worktree',
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {

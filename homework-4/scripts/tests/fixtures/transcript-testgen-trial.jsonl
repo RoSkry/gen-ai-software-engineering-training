@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","model":"claude-haiku-5-5"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_18","name":"Bash","input":{"command":"cd /x && cat src/a.js && ls tests; git diff --stat"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_18","content":"Permission to use Bash has been denied because Claude Code is running in don't ask mode.","is_error":true}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_19","name":"Write","input":{"file_path":"tests/generated/bug.test.js","content":"..."}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_19","content":"File created successfully"}]}}
+{"type":"result","subtype":"success","is_error":false,"num_turns":9,"duration_ms":1234,"total_cost_usd":0.01,"modelUsage":{"claude-haiku-5-5":{}},"permission_denials":[],"result":"# Doc\n"}
