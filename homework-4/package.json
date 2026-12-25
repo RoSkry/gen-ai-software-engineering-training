@@ -1,0 +1,16 @@
+{
+  "name": "hw4-order-desk",
+  "version": "1.0.0",
+  "description": "Order Desk mini REST API used as the target of the homework-4 agent pipeline",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "demo": "node demo/repro.mjs"
+  },
+  "license": "MIT"
+}
